@@ -5,6 +5,17 @@ each tagged release (`v<version>`) is archived on Zenodo with its own DOI (see
 [Releasing](#releasing)). Plans and acceptance criteria for each round are in
 `PLAN_ROUND_<n>.md`.
 
+## 0.209.1: README hover-tooltip glossary, architecture infographic & 14-language i18n
+
+- **Documentation & Accessibility (`0.209.1`):**
+  - Added GitHub-native hover-tooltip definitions and a comprehensive **Plain-English Glossary** to `README.md`, plus updated badges (DOI, release, license, Python, MCP tools, pro-social screens, empirical replications, WCAG HTML maps).
+  - Created an OpenScholar-inspired vector architecture infographic (`docs/assets/census_research_engine_architecture.svg` and `3200 × 940` PNG) embedded in `README.md` with balanced layout and attribution.
+  - Added a 14-language switcher at the top of `README.md` with 13 localized READMEs in `docs/i18n/` (Español, 简体中文, 繁體中文, Français, Deutsch, Português, 日本語, 한국어, Tiếng Việt, Tagalog, العربية, हिन्दी, Українська).
+
+## 0.209.0: Overnight/morning sprints (`R213–R311`) & 4-hour empirical replication/calibration pipeline
+
+- **Sprints & Calibration (`0.209.0`):** Promoted 50-state multi-component & spatio-temporal BYM2 (`3,138` counties), expanded pro-social small-area screens to **51+** (`census/screen_catalog.py`), expanded isolated Layer B OpenScholar to **31 MCP tools** (warm neural worker, semantic `psg:*` RRF, normalized-DOI dedupe, BibTeX/CSL, SQLite+FTS5 `ReplicationLedger`), calibrated **14 published US studies** (`26` disparity-diagnosis experiments), and added automatic Simpson's Paradox sign-reversal warnings to `census/respiratory_screen.py`.
+
 ## 0.208.0 (Round 212): Unattended pure-engine sprint final regression gate
 
 - **Round 212 (`0.208.0`):** Completed the 7-hour unattended pure-engine sprint (Rounds 203–212), expanded `docs/agent_routing.md` to **110** rows (`R110`), verified `doctor --deep` (`85 == 85` MCP/TOOL_SOURCES parity), `release_hygiene_check.py`, and full contract + Rounds 185–212 regression suite (`tests/test_round212.py`, `docs/audits/unattended_engine_sprint_log.md`).

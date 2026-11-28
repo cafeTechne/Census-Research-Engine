@@ -1,8 +1,38 @@
 # Census Research Engine
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23925301.svg)](https://doi.org/10.5281/zenodo.23925301)
+<p align="center">
+  <strong>English</strong> ·
+  <a href="docs/i18n/README.es.md">Español</a> ·
+  <a href="docs/i18n/README.zh-CN.md">简体中文</a> ·
+  <a href="docs/i18n/README.zh-TW.md">繁體中文</a> ·
+  <a href="docs/i18n/README.fr.md">Français</a> ·
+  <a href="docs/i18n/README.de.md">Deutsch</a> ·
+  <a href="docs/i18n/README.pt.md">Português</a> ·
+  <a href="docs/i18n/README.ja.md">日本語</a> ·
+  <a href="docs/i18n/README.ko.md">한국어</a> ·
+  <a href="docs/i18n/README.vi.md">Tiếng Việt</a> ·
+  <a href="docs/i18n/README.tl.md">Tagalog</a> ·
+  <a href="docs/i18n/README.ar.md">العربية</a> ·
+  <a href="docs/i18n/README.hi.md">हिन्दी</a> ·
+  <a href="docs/i18n/README.uk.md">Українська</a>
+</p>
 
-A research toolkit for US Census data: extract comparable measures across places and years, quantify uncertainty, and carry an analysis through to tables, maps and reproducible study outputs. The engine combines ACS area estimates, PUMS microdata, 2020 Census counts and selected external health outcomes. It offers **85 MCP tools**, **28 pre-registered manifest methods**, **40 offline-tested agent routing contracts**, a Python library and a command-line interface.
+<p align="center">
+  <a href="https://doi.org/10.5281/zenodo.23925301"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.23925301.svg" alt="DOI"></a>
+  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.209.1-06b6d4.svg" alt="Release v0.209.1"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-blue.svg" alt="License: AGPL v3"></a>
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+"></a>
+  <a href="#mcp-server"><img src="https://img.shields.io/badge/MCP%20tools-85%20Layer%20A%20%7C%2031%20Layer%20B-16a34a.svg" alt="MCP Tools: 85 Layer A | 31 Layer B"></a>
+  <a href="census/screen_catalog.py"><img src="https://img.shields.io/badge/pro--social%20screens-51%2B-0d9488.svg" alt="51+ Pro-Social Screens"></a>
+  <a href="docs/audits/replication_calibration_synthesis.md"><img src="https://img.shields.io/badge/calibrated%20studies-14%20(26%20exps)-f59e0b.svg" alt="14 Calibrated Studies"></a>
+  <a href="#plain-english-glossary"><img src="https://img.shields.io/badge/HTML%20maps-WCAG%20%2F%20Zero--CDN-7c3aed.svg" alt="WCAG / Zero-CDN HTML Maps"></a>
+</p>
+
+![Census Research Engine v0.209 Architecture: end-to-end flow from official US Census/health datastores and Layer B hybrid literature RAG through the human pre-registration gate, Layer A validated statistical engine (85 MCP tools, 51+ pro-social screens), and iterative empirical calibration ledger to a SHA-256 sealed output bundle.](docs/assets/census_research_engine_architecture.png)
+
+A research toolkit for US Census data: extract comparable measures across places and years, quantify uncertainty, and carry an analysis through to tables, maps and reproducible study outputs. The engine combines [ACS](#plain-english-glossary "American Community Survey: ongoing US Census Bureau survey of income, poverty, housing, broadband, disability, and demographics") area estimates, [PUMS](#plain-english-glossary "Public Use Microdata Sample: anonymized individual- and household-level ACS survey records rather than county or tract averages") microdata, 2020 Census counts and selected external health outcomes. It offers **85 MCP tools** (plus **31 isolated Layer B literature & calibration [MCP](#plain-english-glossary "Model Context Protocol: standardized tool interface letting AI assistants and IDEs call engine functions with validated schemas") tools**), **28 pre-registered manifest methods**, **40 offline-tested agent routing contracts**, **51+ pro-social small-area screens**, a Python library and a command-line interface.
+
+> **New to statistical or Census jargon?** Hover your mouse over any linked technical term (like [BYM2](#plain-english-glossary "Besag-York-Mollié 2: Bayesian spatial model that stabilizes noisy small-county rates by borrowing strength from neighboring counties"), [SDR](#plain-english-glossary "Successive Difference Replication: Census Bureau method computing standard errors by refitting across 80 replicate weight columns"), or [CV](#plain-english-glossary "Coefficient of Variation: standard error divided by the estimate (%); values above 30% indicate statistically unreliable small-area estimates")) for an instant tooltip definition, or click any term to jump to the [Plain-English Glossary](#plain-english-glossary).
 
 Use it to compare counties or neighborhoods, study associations while accounting for noisy ACS predictors and spatial dependence, construct custom population tabulations, measure segregation or income inequality, and evaluate agreement between sources. Statistical methods have different validated ranges; an available method is not automatically suitable for every research design. Each inference method was checked by a simulation whose pass criterion was fixed in advance (90% intervals must cover at least 86% of the time); methods or settings that failed are still available but are marked exploratory in their results (`validated: false` and a note). [STATUS.md](STATUS.md) records the current release, validation evidence and remaining limitations.
 
@@ -19,18 +49,23 @@ Extraction uses the shared pipeline. Advanced analyses are exposed through the M
 
 Start with [choosing an analysis](#inference), [MCP setup and tool inventory](#mcp-server), or the [research workflow](#a-reproducible-research-workflow).
 
-**Latest tagged release: v0.77.0** ([DOI 10.5281/zenodo.24444186](https://doi.org/10.5281/zenodo.24444186)):
-- disparities between population groups and the Kitagawa decomposition;
-- joinpoint trends and ratios of age-adjusted rates;
-- difference-in-differences for policies adopted in different years;
-- Oaxaca–Blinder and Fairlie decompositions on PUMS;
-- small-area estimates for proportions near 0 or 1 and across releases;
-- a spatial scan for clusters of high county counts.
+**Latest tagged release: `v0.209.1`** (all work verified by automated parity, governance, and empirical calibration gates):
+- **50-State Multi-Component & Spatio-Temporal [BYM2](#plain-english-glossary "Besag-York-Mollié 2: Bayesian spatial model that stabilizes noisy small-county rates by borrowing strength from neighboring counties"):** National county disease mapping across all 50 states + DC (`3,138` counties, including Hawaii/Alaska/islands and Connecticut's 2022 planning-region crosswalk), promoted to `validated=True` via a 2,000-draw simulation audit ([multicomponent_bym2_validation.md](docs/audits/multicomponent_bym2_validation.md)); plus grid-integrated [spatio-temporal BYM2](#plain-english-glossary "Space-time extension of BYM2 using Laplace grid integration to track multi-period trends with honest 90% credible intervals") (`census/spatiotemporal_bym2.py`) and [spatial block cross-validation](#plain-english-glossary "Testing predictive accuracy by hiding contiguous geographic blocks of counties and predicting them from the remaining map") (`disease_map_cv`).
+- **51+ Pro-Social Small-Area Screens & Diagnostics ([census/screen_catalog.py](census/screen_catalog.py)):** Uncertainty-aware public-health, equity, environmental-justice, and community-infrastructure tools — most propagating 80-replicate [SDR](#plain-english-glossary "Successive Difference Replication: Census Bureau method computing standard errors across 80 replicate weight columns") standard errors and flagging noisy areas with [CV > 30%](#plain-english-glossary "Coefficient of Variation above 30%: standard error is too large relative to the estimate for reliable targeting"):
+  - *Health & Surveillance:* Empirical-Bayes rare-rate stabilization, counterfactual excess mortality, hotspot persistence, deaths-of-despair syndemic overlap, PM2.5 respiratory burden with [E-values](#plain-english-glossary "VanderWeele & Ding E-value: minimum strength an unmeasured confounder would need to explain away an observed association") and automatic [Simpson's Paradox](#plain-english-glossary "When an unadjusted trend reverses direction after controlling for a key confounder such as age or smoking") sign-reversal warnings, and overdose harm-reduction priority.
+  - *Equity & Poverty:* [Erreygers](#plain-english-glossary "Bounded health concentration index measuring whether a health outcome concentrates in poorer or richer areas"), [FGT](#plain-english-glossary "Foster-Greer-Thorbecke indices measuring poverty headcount (P0), depth (P1), and severity (P2)"), [Atkinson & Gini](#plain-english-glossary "Standard inequality metrics; Atkinson lets you tune sensitivity to the bottom of the distribution") inequality, [Spatial Theil](#plain-english-glossary "Exact additive decomposition splitting total inequality into between-state vs. within-state shares") decomposition, [BEA RPP](#plain-english-glossary "Bureau of Economic Analysis Regional Price Parities: local cost-of-living indexes converting nominal dollars into real purchasing power") real-income gaps, education equity, and youth opportunity.
+  - *Environmental Justice & Hazards:* Bivariate dual-burden screen, CalEnviroScreen-style cumulative burden, heat vulnerability (calibrated to `r = 0.9631` vs. Reid et al. 2009 across `3,142` counties), childhood lead-paint hazard, disaster evacuation, FEMA BRIC resilience gap, and a transparent 4-theme [SVI](#plain-english-glossary "Social Vulnerability Index: CDC-style composite score ranking communities across socioeconomic, household, language, and housing/transport vulnerability") builder.
+  - *Healthcare, Housing & Access:* [2SFCA](#plain-english-glossary "Two-Step Floating Catchment Area: accessibility score accounting for both distance to clinics and competing local population demand") gravity accessibility, rural hospital closure surge simulator, HRSA primary-care/mental-health/dental shortages, maternal & pharmacy deserts, broadband affordability, public-library digital anchors, SNAP/USDA CEP school-meal gaps, housing displacement pressure, aging-in-place, and Census Hard-to-Count outreach.
+  - *Governance, Privacy & Accessibility:* [Manski [0, 9] bounds](#plain-english-glossary "Mathematically guaranteed worst-case/best-case aggregate rate bounds for CDC WONDER suppressed counts 1-9 without guessing hidden cells"), primary+secondary [disclosure-safe tables](#plain-english-glossary "Redacting small counts 1-9 plus a complementary cell when needed so hidden counts cannot be deduced by subtraction"), [BH/BY/Holm multiplicity control](#plain-english-glossary "Benjamini-Hochberg, Benjamini-Yekutieli, and Holm-Bonferroni p-value adjustments preventing false positives across many tests"), Monte Carlo 90% league-table rank intervals, [SHA-256](#plain-english-glossary "Cryptographic fingerprint of a file or result bundle proving reproducibility and tamper-evidence") bundle diffing, plain-language community briefs, and [WCAG](#plain-english-glossary "Web Content Accessibility Guidelines: screen-reader data tables, ARIA landmarks, and colorblind-safe palettes")-hardened side-by-side HTML choropleths with [zero-CDN CSP](#plain-english-glossary "Content Security Policy that loads zero external internet scripts so generated HTML maps work safely offline").
+- **Strictly Isolated Layer B OpenScholar (**31 MCP tools**) & Empirical Calibration Pipeline:** Persistent warm neural worker (`367×` faster [dense vector](#plain-english-glossary "Neural text embeddings capturing semantic meaning even when exact keywords differ") embeddings), semantic full-text passage [RRF](#plain-english-glossary "Reciprocal Rank Fusion: merges keyword search and semantic vector rankings into one combined shortlist") fusion, normalized-DOI deduplication, BibTeX/CSL-JSON export, topic briefs, coverage alerts, and a dedicated [SQLite + FTS5](#plain-english-glossary "SQLite Full-Text Search 5: fast local keyword search engine embedded in a single database file") **Replication & Calibration Ledger** (`layer_b_openscholar/replication_ledger.py`) indexing **`14` calibrated published studies** and **`26` disparity-diagnosis experiments** ([replication_calibration_synthesis.md](docs/audits/replication_calibration_synthesis.md)).
 
-**Recent development (Rounds 82–119, v0.115.0):**
-- **Epidemiology, causal & policy designs:** stratified Mantel–Haenszel / Breslow–Day–Tarone / RERI (and validated PUMS Hotelling *F* homogeneity at `min_n ≥ 500`), marginal risk ratios/differences & attributable fractions, area designation PPV predictive intervals (`prob80`, `point`, `lower`), E-values & validated probabilistic misclassification, Fuller $\alpha=4$ ecologic slope, target-trial & DAG checks, overlap/truncated IPW & g-formula, multi-confounder parametric g-formula for annual policy panels (`p ≥ 1`), sharp/fuzzy RDD (discrete replicates, continuous CCT CER bandwidth, and density test), matching (ATE/ATT, CEM, caliper) & triple differences, FCS multiple imputation (PMM/norm, δ-sensitivity, FMI), demographic life tables & Arriaga decomposition (`demography_analysis`), BYM2 spatial disease mapping (`method="B3"`, `median E ≥ 30`), SDR bias-corrected Shannon entropy (`n ≥ 150`), Joinpoint AAPC bootstrap-*t*, count-scale disparity indices (`min_events ≥ 100`), observed Lin's CCC, and random-effects meta-analysis (NNF prediction interval, truncated Knapp–Hartung meta-regression, and RE Egger for `k ≥ 10`).
-- **Pre-registered manifests & templates:** **28 manifest methods** (complete confirmatory coverage across area, panel, causal, spatial, demographic, and summary designs) with schema-validated templates in `examples/manifests/templates/` and complete citation keys in `census/references.py`.
-- **Verification & release tooling:** **40 offline-tested agent routing contracts** (`docs/agent_routing.md`), **8 published textbook reference benchmarks** (`tests/test_reference_benchmarks.py`), **10/10 out-of-DGP adversarial stress tests** (`docs/audits/confirmed_stress_audit.md`), offline N39 ACS 2021–2025 preflight (`scripts/acs_release_preflight.py`), and automated release-hygiene checks (`scripts/release_hygiene_check.py`).
+<details>
+<summary>Earlier milestone highlights (v0.77.0 – v0.115.0)</summary>
+
+- **v0.115.0 (Rounds 82–119):** stratified Mantel–Haenszel / Breslow–Day–Tarone / RERI, marginal risk ratios/differences & attributable fractions, area designation PPV predictive intervals, E-values & probabilistic misclassification, Fuller $\alpha=4$ ecologic slope, target-trial & DAG checks, overlap/truncated IPW & g-formula, sharp/fuzzy RDD, matching & triple differences, FCS multiple imputation, demographic life tables & Arriaga decomposition, BYM2 spatial disease mapping, SDR bias-corrected Shannon entropy, Joinpoint AAPC bootstrap-*t*, observed Lin's CCC, random-effects meta-analysis, **28 manifest methods**, **40 offline-tested agent routing contracts**, **8 published textbook reference benchmarks**, and **10/10 out-of-DGP adversarial stress tests**.
+- **v0.77.0 ([DOI 10.5281/zenodo.24444186](https://doi.org/10.5281/zenodo.24444186)):** Kitagawa decomposition, joinpoint trends, staggered difference-in-differences, Oaxaca–Blinder and Fairlie PUMS decompositions, arcsine/temporal Fay–Herriot small-area estimates, and Kulldorff spatial scan.
+
+</details>
 
 [CHANGELOG.md](CHANGELOG.md) lists every round.
 
@@ -122,15 +157,15 @@ Exit codes: `0` success, `2` invalid input, `3` concordance review required, `4`
 
 ```mermaid
 flowchart LR
-    LB["Layer B: layer_b_openscholar/<br/>20 MCP tools · OpenAlex + EPMC XML<br/>FTS5 + BM25 + Neural BGE Hybrid RAG<br/>(zero census/ imports)"]
+    LB["Layer B: layer_b_openscholar/<br/>31 MCP tools · OpenAlex + EPMC XML<br/>FTS5 + BM25 + BGE Hybrid RAG<br/>Replication & Calibration Ledger<br/>(zero census/ imports)"]
     GATE{"Human Pre-Registration Gate<br/>bridge_report.json + manifest_seed.md"}
-    LA["Layer A: census/ + mcp_server.py<br/>84 MCP tools · 28 manifest methods<br/>33 recipes · BYM2 / SCPC / KWW / PUMS<br/>verify_bundle SHA-256 sealing"]
+    LA["Layer A: census/ + mcp_server.py<br/>85 MCP tools · 28 manifest methods<br/>33 recipes · 51+ pro-social screens<br/>BYM2 / SCPC / KWW / PUMS<br/>verify_bundle SHA-256 sealing"]
     LB -->|"exploratory_hypothesis_seed"| GATE
     GATE -->|"approved manifest"| LA
 ```
 
-- **Layer A (`census/` + `mcp_server.py`)** is the confirmatory statistical engine. It enforces cross-release concordance, ACS replicate/EIV uncertainty, spatial inference (SCPC, BYM2), KWW rank intervals, and pre-registered manifests sealed with `verify_bundle`.
-- **Layer B (`layer_b_openscholar/`)** is a strictly isolated exploratory literature and domain-RAG engine (zero imports from or into `census/`, zero added dependencies in `pyproject.toml`). Every Layer B output is tagged `exploratory_hypothesis_seed` and passes through a human review gate before Layer A pre-registration.
+- **[Layer A](#plain-english-glossary "Validated confirmatory statistical & Census engine in census/ + mcp_server.py") (`census/` + `mcp_server.py`)** is the confirmatory statistical engine. It enforces cross-release concordance, ACS replicate/EIV uncertainty, spatial inference (SCPC, multi-component & spatio-temporal BYM2), KWW rank intervals, and pre-registered manifests sealed with `verify_bundle`.
+- **[Layer B](#plain-english-glossary "Strictly isolated exploratory literature-search, RAG, and replication-ledger engine in layer_b_openscholar/") (`layer_b_openscholar/`)** is a strictly isolated exploratory literature, [RAG](#plain-english-glossary "Retrieval-Augmented Generation: retrieves grounded passages from a local document index before synthesizing answers"), and replication-ledger engine (zero imports from or into `census/`, zero PyTorch/Transformers in `pyproject.toml`, enforced by `tests/test_governance_invariants.py`). Every Layer B output is tagged `exploratory_hypothesis_seed` and passes through a human review gate before Layer A pre-registration.
 
 ### Dual-MCP Setup (Claude Desktop / Cursor / Antigravity)
 
@@ -451,6 +486,14 @@ tolerance). `scripts/run_replications.py` reruns them through the engine's own r
 original audit; `get_recipe("replications")` explains how. The Round 74 rerun agrees with every original audit
 (`docs/audits/replication_suite.md`). D needs the owner's manual CDC WONDER exports, so without them it is skipped.
 
+### Empirical Full-Text Replication & Calibration Pipeline (`v0.209.0`)
+
+Beyond the 5 pre-registered replications above, `v0.209.0` adds a searchable **Replication & Calibration Ledger** (`layer_b_openscholar/replication_ledger.py`, SQLite + [FTS5](#plain-english-glossary "SQLite Full-Text Search 5: fast local keyword search engine")) tracking **`14` published US public-health and demographic studies** (`21` quantitative replications and `26` disparity-diagnosis sensitivity experiments — see [docs/audits/replication_calibration_synthesis.md](docs/audits/replication_calibration_synthesis.md)):
+
+- **Age-structure & vintage calibration:** Direct US 2000 [AADR](#plain-english-glossary "Age-Adjusted Death Rate: death rate mathematically re-weighted to the US 2000 standard age distribution for fair comparisons across older and younger areas") and `% 65+` adjustment removed `12–43 pp` of disparity across AHA 2025 Stroke/Diabetes, Ganatra 2022 SVI CVD/Cancer (`1.310` vs. `1.29`), and Pierce 2021 Rural/Urban CVD (`1.260` vs. `1.280`).
+- **Simpson's Paradox & regional confounding:** Replicating O'Neill et al. 2003 uncovered a county-level PM2.5–CLRD [Simpson's Paradox](#plain-english-glossary "When an unadjusted trend reverses direction once you control for a key confounder such as smoking or age") (`0.647 → 1.024` after smoking/rural/age adjustment; `1.091` in low-education counties), leading directly to an automated sign-reversal warning in `census/respiratory_screen.py`; replicating *BMC Public Health* 2022 showed [State Fixed Effects](#plain-english-glossary "Adding a baseline indicator per state so comparisons happen strictly between counties within the same state, removing regional waves") recover the masked opioid–income relationship (`RR = 0.897`, $p = 9.9 \times 10^{-13}$).
+- **Index & reliability calibration:** Our Layer A `heat_vulnerability_index` correlated `r = 0.9631` (`86.8%` top-quartile overlap) with Reid et al.'s 955-citation [PCA](#plain-english-glossary "Principal Component Analysis: statistical method combining correlated variables into composite factors") Heat Vulnerability Index across `3,142` counties; replicating Folch et al. 2016 confirmed the county-vs-tract [CV](#plain-english-glossary "Coefficient of Variation: standard error divided by the estimate (%)") cliff (`0.10%` vs. `18.4%` exceeding `CV > 30%`).
+
 ## Context covariates
 
 County characteristics the ACS does not measure can be joined as **covariates** (Round 72): County Business
@@ -533,9 +576,11 @@ census/
   pums.py, pums_models.py, pums_inference.py, pums_inequality.py   Survey microdata
   inequality.py, standardize.py, segregation.py   Area gradients, SMRs, segregation
   workflows*.py    File-level workflows shared by the MCP server and CLI
+  screen_catalog.py  Registry of 51+ pro-social public-health, equity & EJ screens
   panel.py         Slugs, codebooks, tidy panels, Parquet
   geo.py, tables.py, export.py, errors.py, __main__.py (CLI)
-mcp_server.py      MCP server (instructions + 81 tools)
+layer_b_openscholar/  Strictly isolated exploratory literature, RAG & calibration engine (31 MCP tools)
+mcp_server.py      Layer A MCP server (instructions + 85 tools)
 acs_downloader.py  Tkinter GUI (maintenance mode)
 metadata/          Per-vintage ACS metadata archive with manifest
 crosswalks/        Reviewed concordance overrides and their evidence
@@ -547,6 +592,40 @@ docs/              Setup, agent protocol, task recipes, validation audits and st
 STATUS.md          Current capabilities, validated ranges, release and remaining limitations
 tests/             unittest suite (pytest); tests/test_live.py is opt-in
 ```
+
+## Plain-English Glossary
+
+Every technical term linked with a hover tooltip in this README is defined here in plain language for non-specialist readers:
+
+| Term | Plain-English Definition |
+| :--- | :--- |
+| **Layer A vs. Layer B** | **Layer A (`census/`)** performs validated statistical inference on official public datasets (Census ACS, PUMS, WONDER). **Layer B (`layer_b_openscholar/`)** searches scientific literature and tracks study replications. Keeping them strictly isolated ensures literature-search or AI/ML code never contaminates statistical calculations. |
+| **ACS & 5-Year Estimates** | The **American Community Survey**, an ongoing US Census Bureau survey of income, poverty, housing, broadband, disability, and demographics. "5-Year" estimates pool 60 months of responses so small counties and census tracts have enough sample size to report numbers. |
+| **PUMS** | **Public Use Microdata Sample**: anonymized individual- and household-level ACS survey records (instead of county or tract averages), enabling individual-level regressions that avoid group-average distortion. |
+| **MOE, SE & SDR (80-Replicate)** | **Margin of Error (MOE)** is the ± uncertainty around a survey estimate (90% confidence in ACS); **Standard Error (SE)** is `MOE / 1.645`. **Successive Difference Replication (SDR)** is the Census Bureau's gold-standard method that re-runs a calculation across 80 special replicate weight columns to measure exact sampling uncertainty. |
+| **CV (Coefficient of Variation)** | Standard error divided by the estimate, expressed as a percentage. A **CV > 30%** means the uncertainty is too large relative to the estimate to trust the number on its own; our screens automatically flag ("gate") these areas. |
+| **BYM2 & Multi-Component BYM2** | **Besag–York–Mollié 2**, a Bayesian spatial model for disease mapping. It stabilizes noisy small-county death rates by borrowing statistical strength from neighboring counties while separating geographic clustering from random noise. "Multi-component" means it works properly even when a map has disconnected islands or states (Hawaii, Alaska). |
+| **Spatio-Temporal BYM2 & Laplace Grid Integration** | Extending BYM2 across multiple time windows to measure rising or falling trends. **Laplace grid integration** averages over uncertainty in the model's smoothing parameters instead of plugging in one best guess, producing honest 90% credible intervals. |
+| **Spatial Block Cross-Validation** | Testing a spatial model's real-world accuracy by hiding contiguous geographic blocks of counties, predicting them from the remaining map, and checking how close the predictions are. |
+| **CDC WONDER & Suppression (`1–9`)** | The CDC's public mortality database. To protect individual privacy, WONDER hides ("suppresses") any county death count between 1 and 9. This engine never scrapes WONDER automatically and never emits raw counts 1–9. |
+| **Manski `[0, 9]` Bounds** | A mathematically guaranteed best-case / worst-case range for a national or state aggregate rate computed by plugging in `0` and `9` for every suppressed county — quantifying uncertainty without ever guessing any individual county's hidden count. |
+| **Primary & Secondary Disclosure Suppression** | Redacting small counts `1–9` (primary) and, if only a single row in a table was hidden, also redacting the next-smallest row (secondary) so nobody can subtract visible rows from the total to recover the hidden count. |
+| **AADR / AAMR & US 2000 Standard Population** | **Age-Adjusted Death (or Mortality) Rate**: a death rate mathematically re-weighted to a fixed reference age structure (the US 2000 Census population) so older rural counties and younger urban counties can be compared fairly. |
+| **RR (Rate Ratio) & OR (Odds Ratio)** | A ratio comparing risk between two groups (`RR = 2.0` means twice the death rate in the higher-risk group; `RR = 1.0` means no difference). |
+| **E-Value (VanderWeele & Ding)** | A sensitivity metric showing how strong an *unmeasured* confounder (a hidden variable missing from the dataset) would have to be to completely explain away an observed statistical association. |
+| **Simpson's Paradox** | When a relationship seen in unadjusted data reverses direction once you control for a key confounder — for example, air pollution appearing "protective" against lung disease until you account for higher smoking and older age in rural counties. |
+| **State Fixed Effects (FE)** | Adding a separate baseline indicator for every US state in a regression so comparisons happen strictly *between counties inside the same state*, removing regional waves (like East Coast vs. Plains fentanyl surges). |
+| **Ecologic Attenuation / Ecologic Fallacy** | Using group averages (like county average income) instead of individual records compresses or distorts true individual-level relationships because every county mixes rich and poor residents. |
+| **ICD-10** | The World Health Organization's standardized medical coding system for causes of death (e.g., `I00–I99` is all cardiovascular disease, while `I60–I69` is stroke specifically). |
+| **SVI & PCA** | **Social Vulnerability Index (SVI)** is a CDC-style composite score ranking communities across socioeconomic, household, language, and housing/transportation vulnerability. **Principal Component Analysis (PCA)** combines many correlated indicators into a few summary factors explaining most of the variation. |
+| **2SFCA** | **Two-Step Floating Catchment Area**: a geographic accessibility score that accounts for both travel distance to clinics/providers *and* how many nearby residents are competing for those same providers. |
+| **Erreygers / Gini / Atkinson / FGT / Theil** | Standard inequality and poverty indices. **Gini** and **Atkinson** measure overall inequality; **Erreygers** is a bounded version for health rates; **FGT** measures poverty *depth* and *severity* (not just headcount); **Theil** cleanly splits total inequality into *between-state* vs. *within-state* shares. |
+| **BEA RPP** | **Bureau of Economic Analysis Regional Price Parities**: cost-of-living indexes (100 = US average) used to convert nominal dollars into real local purchasing power. |
+| **BH / BY / Holm Multiplicity Control** | Statistical p-value adjustments (Benjamini–Hochberg, Benjamini–Yekutieli, Holm–Bonferroni) that prevent false positives when testing many outcomes or thousands of counties at once. |
+| **RAG, FTS5, Dense Vectors & RRF** | **RAG (Retrieval-Augmented Generation)** pulls grounded passages from a local document database before answering. **FTS5** is SQLite's fast keyword search; **dense vectors** (neural embeddings) capture semantic meaning even when exact words differ; **RRF (Reciprocal Rank Fusion)** merges keyword and semantic rankings into one combined list. |
+| **MCP** | **Model Context Protocol**: a standardized interface allowing AI assistants and IDEs to invoke our Layer A (`85`) and Layer B (`31`) tools directly with validated schemas. |
+| **WCAG / ARIA / Zero-CDN CSP** | Web accessibility standards (screen-reader labels, data tables, colorblind-safe palettes) paired with a Content Security Policy that loads zero external internet scripts so generated HTML maps work safely offline. |
+| **SHA-256** | A cryptographic fingerprint (hash) of a file or results bundle; changing even a single digit changes the hash, proving reproducibility and tamper-evidence. |
 
 ## Testing
 
@@ -567,6 +646,10 @@ Successful method-tool results carry `method_sources`, which lists the papers th
 whose guidance shaped it, the data it reads and the engine audit that validated it. Results bundles write these
 sources to `references.md` and `references.bib`. `python -m census cite --tool NAME` prints them for one tool. See
 [docs/citing.md](docs/citing.md).
+
+### Acknowledgments
+
+The architecture infographic layout at the top of this README is inspired by [OpenScholar](https://github.com/AkariAsai/OpenScholar) (Asai et al., 2024); the isolated Layer B module also supports optional runtime use of the open `OpenScholar/OpenScholar_Reranker` Hugging Face checkpoint alongside a pure-Python BM25 fallback.
 
 ## License
 
