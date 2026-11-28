@@ -221,20 +221,27 @@ class LocalVectorStore:
             total += len(rows)
         return total
 
-    def search(self, query: str, top_k: int = 10, min_year: Optional[int] = None) -> List[Dict[str, Any]]:
+    def search(
+        self,
+        query: str,
+        top_k: int = 10,
+        min_year: Optional[int] = None,
+        item_kind: str = "paper",
+    ) -> List[Dict[str, Any]]:
+        """Cosine search over stored vectors; ``item_kind`` in ('paper', 'passage', 'all')."""
         qvec = self.embedder.embed([query])[0]
+        clauses = ["model_name = ?", "dim = ?"]
+        params: List[Any] = [self.embedder.model_name, self.embedder.dim]
+        if item_kind == "paper":
+            clauses.append("item_id NOT LIKE 'psg:%'")
+        elif item_kind == "passage":
+            clauses.append("item_id LIKE 'psg:%'")
+        if min_year is not None and item_kind != "passage":
+            clauses.append("year IS NOT NULL AND year >= ?")
+            params.append(int(min_year))
+        sql = f"SELECT item_id, title, doi, year, vec FROM embeddings WHERE {' AND '.join(clauses)}"
         with self._connect() as conn:
-            if min_year is not None:
-                rows = conn.execute(
-                    "SELECT item_id, title, doi, year, vec FROM embeddings "
-                    "WHERE model_name = ? AND dim = ? AND year IS NOT NULL AND year >= ?",
-                    (self.embedder.model_name, self.embedder.dim, int(min_year)),
-                ).fetchall()
-            else:
-                rows = conn.execute(
-                    "SELECT item_id, title, doi, year, vec FROM embeddings WHERE model_name = ? AND dim = ?",
-                    (self.embedder.model_name, self.embedder.dim),
-                ).fetchall()
+            rows = conn.execute(sql, tuple(params)).fetchall()
         if not rows:
             return []
         mat = np.vstack([np.frombuffer(r[4], dtype=np.float32) for r in rows])
@@ -265,18 +272,38 @@ class LocalVectorStore:
         }
 
 
+def _resolve_embedder(
+    embedder: Optional[Embedder],
+    model_name: Optional[str],
+    allow_subprocess_neural: bool = False,
+) -> Optional[Embedder]:
+    if embedder is not None:
+        return embedder
+    if not model_name or model_name == "hash":
+        return None
+    try:
+        return SentenceTransformerEmbedder(model_name=model_name)
+    except Exception:
+        if allow_subprocess_neural:
+            from .neural_bridge import DEFAULT_SSD_NEURAL_VENV, SubprocessNeuralEmbedder
+
+            if DEFAULT_SSD_NEURAL_VENV.exists():
+                return SubprocessNeuralEmbedder(model_name=model_name, use_worker=True)
+        raise
+
+
 def sync_from_literature_index(
     db_path: Optional[str | Path] = None,
     vector_db_path: Optional[str | Path] = None,
     embedder: Optional[Embedder] = None,
     model_name: Optional[str] = None,
     incremental: bool = True,
+    allow_subprocess_neural: bool = False,
 ) -> Dict[str, Any]:
     """Incrementally embed all papers in ``index.sqlite`` into ``vectors.sqlite``."""
     lit_path = resolve_index_path(db_path)
-    if embedder is None and model_name and model_name != "hash":
-        embedder = SentenceTransformerEmbedder(model_name=model_name)
-    store = LocalVectorStore(db_path=vector_db_path or lit_path.with_name("vectors.sqlite"), embedder=embedder)
+    emb = _resolve_embedder(embedder, model_name, allow_subprocess_neural=allow_subprocess_neural)
+    store = LocalVectorStore(db_path=vector_db_path or lit_path.with_name("vectors.sqlite"), embedder=emb)
     if not lit_path.exists():
         return {"ok": True, "status": "exploratory_hypothesis_seed", "synced": 0, "stats": store.stats()}
     with sqlite3.connect(lit_path) as conn:
@@ -293,13 +320,16 @@ def sync_passages_to_vectors(
     passages_db_path: Optional[str | Path] = None,
     vector_db_path: Optional[str | Path] = None,
     embedder: Optional[Embedder] = None,
+    model_name: Optional[str] = None,
     incremental: bool = True,
+    allow_subprocess_neural: bool = False,
 ) -> Dict[str, Any]:
     """Incrementally embed local study/XML passages from ``passages.sqlite`` into ``vectors.sqlite``."""
     from .pdf_indexer import resolve_passages_path
 
     ppath = resolve_passages_path(passages_db_path)
-    store = LocalVectorStore(db_path=vector_db_path or ppath.with_name("vectors.sqlite"), embedder=embedder)
+    emb = _resolve_embedder(embedder, model_name, allow_subprocess_neural=allow_subprocess_neural)
+    store = LocalVectorStore(db_path=vector_db_path or ppath.with_name("vectors.sqlite"), embedder=emb)
     if not ppath.exists():
         return {"ok": True, "status": "exploratory_hypothesis_seed", "synced": 0, "stats": store.stats()}
     with sqlite3.connect(ppath) as conn:
@@ -310,3 +340,31 @@ def sync_passages_to_vectors(
     ]
     synced = store.upsert_papers(items, incremental=incremental)
     return {"ok": True, "status": "exploratory_hypothesis_seed", "synced": synced, "stats": store.stats()}
+
+
+def sync_all_vectors(
+    *,
+    db_path: Optional[str | Path] = None,
+    passages_db_path: Optional[str | Path] = None,
+    vector_db_path: Optional[str | Path] = None,
+    embedder: Optional[Embedder] = None,
+    model_name: Optional[str] = DEFAULT_NEURAL_MODEL,
+    incremental: bool = True,
+    allow_subprocess_neural: bool = True,
+) -> Dict[str, Any]:
+    """Round 220: Incrementally sync BOTH papers and full-text passages into ``vectors.sqlite``."""
+    emb = _resolve_embedder(embedder, model_name, allow_subprocess_neural=allow_subprocess_neural)
+    p_rep = sync_from_literature_index(
+        db_path=db_path, vector_db_path=vector_db_path, embedder=emb, incremental=incremental
+    )
+    g_rep = sync_passages_to_vectors(
+        passages_db_path=passages_db_path, vector_db_path=vector_db_path, embedder=emb, incremental=incremental
+    )
+    return {
+        "ok": True,
+        "status": "exploratory_hypothesis_seed",
+        "model_name": emb.model_name if emb is not None else "hash_projection_d256",
+        "papers_synced": int(p_rep["synced"]),
+        "passages_synced": int(g_rep["synced"]),
+        "stats": g_rep["stats"],
+    }

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from .agenda import build_research_agenda as _build_research_agenda
 from .agenda import write_research_agenda as _write_research_agenda
@@ -320,6 +320,197 @@ def ground_claims(
     )
 
 
+def citation_hubs(
+    db_path: Optional[str] = None,
+    top_k_seminal: int = 10,
+    top_k_rising: int = 10,
+    recent_cutoff_year: int = 2023,
+    domain_filter: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Identify foundational high-citation hubs and recent high-velocity rising papers in Layer B."""
+    from .citation_hubs import detect_citation_hubs
+
+    return detect_citation_hubs(
+        db_path=db_path,
+        top_k_seminal=top_k_seminal,
+        top_k_rising=top_k_rising,
+        recent_cutoff_year=recent_cutoff_year,
+        domain_filter=domain_filter,
+    )
+
+
+def evidence_synthesis(
+    query: str,
+    db_path: Optional[str] = None,
+    passages_db_path: Optional[str] = None,
+    top_k_papers: int = 12,
+) -> Dict[str, Any]:
+    """Retrieve top RAG papers for a query and synthesize methodological design & directional tensions."""
+    from .evidence_synthesis import synthesize_evidence_tensions
+
+    rag = _query_hybrid_rag(
+        query,
+        db_path=db_path,
+        passages_db_path=passages_db_path,
+        top_k_papers=top_k_papers,
+        top_k_passages=2,
+    )
+    lit = [c for c in rag["citations"] if c["kind"] == "literature"]
+    # Enrich with abstracts from local index for design/tension classification
+    from .local_index import LocalLiteratureIndex
+
+    idx = LocalLiteratureIndex(db_path)
+    by_id = {p.get("paperId"): p for p in idx.search_fts(query, limit=max(top_k_papers * 4, 40))}
+    enriched = []
+    for c in lit:
+        full = by_id.get(c.get("paperId")) or {}
+        enriched.append({
+            "paperId": c.get("paperId"),
+            "title": c.get("title") or full.get("title") or "",
+            "abstract": full.get("abstract") or "",
+            "year": c.get("year"),
+            "doi": c.get("doi"),
+        })
+    return synthesize_evidence_tensions(enriched, query=query)
+
+
+def corpus_digest(
+    db_path: Optional[str] = None,
+    passages_db_path: Optional[str] = None,
+    vector_db_path: Optional[str] = None,
+    out_md_path: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Generate a unified corpus health, vector parity, passage count, and rising-hubs digest."""
+    from .corpus_report import build_corpus_digest
+
+    return build_corpus_digest(
+        db_path=db_path,
+        passages_db_path=passages_db_path,
+        vector_db_path=vector_db_path,
+        out_md_path=out_md_path,
+    )
+
+
+def landscape_matrix(
+    queries: List[str],
+    db_path: Optional[str] = None,
+    passages_db_path: Optional[str] = None,
+    vector_db_path: Optional[str] = None,
+    top_k_papers: int = 8,
+    recent_cutoff_year: int = 2022,
+) -> Dict[str, Any]:
+    """Run a batch of domain queries across Layer B Hybrid RAG and return an evidence-density landscape matrix."""
+    from .landscape_matrix import build_landscape_matrix
+
+    return build_landscape_matrix(
+        queries,
+        db_path=db_path,
+        passages_db_path=passages_db_path,
+        vector_db_path=vector_db_path,
+        top_k_papers=top_k_papers,
+        recent_cutoff_year=recent_cutoff_year,
+    )
+
+
+def export_bibtex(
+    query: str,
+    db_path: Optional[str] = None,
+    passages_db_path: Optional[str] = None,
+    top_k_papers: int = 10,
+    fmt: str = "bibtex",
+) -> Dict[str, Any]:
+    """Query Layer B Hybrid RAG and export retrieved papers as deterministic BibTeX or CSL-JSON."""
+    from .bibtex_export import export_papers_bibtex, export_papers_csl_json
+
+    rag = _query_hybrid_rag(
+        query,
+        db_path=db_path,
+        passages_db_path=passages_db_path,
+        top_k_papers=top_k_papers,
+        top_k_passages=0,
+    )
+    papers = [c for c in (rag.get("citations") or []) if c.get("kind") == "literature"]
+    if fmt.lower() == "csl":
+        return export_papers_csl_json(papers)
+    return export_papers_bibtex(papers)
+
+
+def generate_topic_briefs(
+    queries: List[str],
+    db_path: Optional[str] = None,
+    passages_db_path: Optional[str] = None,
+    vector_db_path: Optional[str] = None,
+    top_k_papers: int = 8,
+    top_k_passages: int = 4,
+    out_dir: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Generate deterministic Markdown + BibTeX evidence briefs for a batch of domain queries."""
+    from .topic_briefs import generate_topic_briefs as _generate_topic_briefs
+
+    return _generate_topic_briefs(
+        queries,
+        db_path=db_path,
+        passages_db_path=passages_db_path,
+        vector_db_path=vector_db_path,
+        top_k_papers=top_k_papers,
+        top_k_passages=top_k_passages,
+        out_dir=out_dir,
+    )
+
+
+def coverage_alerts(
+    topics: Optional[List[str]] = None,
+    db_path: Optional[str] = None,
+    min_papers: int = 5,
+    recent_cutoff_year: int = 2021,
+    min_recent_share: float = 0.40,
+) -> Dict[str, Any]:
+    """Audit Layer B corpus domain coverage and flag under-covered or stale public-health topics."""
+    from .coverage_alerts import check_corpus_coverage_alerts
+
+    return check_corpus_coverage_alerts(
+        topics,
+        db_path=db_path,
+        min_papers=min_papers,
+        recent_cutoff_year=recent_cutoff_year,
+        min_recent_share=min_recent_share,
+    )
+
+
+def search_replications(
+    query: str,
+    db_path: Optional[str] = None,
+    limit: int = 10,
+) -> Dict[str, Any]:
+    """Search the SQLite + FTS5 Replication & Calibration Ledger for past study replications and disparity diagnoses."""
+    from .replication_ledger import ReplicationLedger
+
+    ledger = ReplicationLedger(db_path)
+    hits = ledger.search_fts(query, limit=limit)
+    return {
+        "ok": True,
+        "query": query,
+        "hit_count": len(hits),
+        "hits": hits,
+        "db_path": str(ledger.db_path),
+    }
+
+
+def replication_summary(db_path: Optional[str] = None) -> Dict[str, Any]:
+    """Return high-level counts and status breakdown of the Replication & Calibration Ledger."""
+    from .replication_ledger import ReplicationLedger
+
+    summ = ReplicationLedger(db_path).summary()
+    return {
+        "ok": summ["ok"],
+        "db_path": summ["db_path"],
+        "study_count": summ["study_count"],
+        "replication_count": summ["replication_count"],
+        "experiment_count": summ["experiment_count"],
+        "status_counts": summ["status_counts"],
+    }
+
+
 _TOOL_REGISTRY = (
     ("search_literature", search_literature),
     ("local_search_literature", local_search_literature),
@@ -343,6 +534,15 @@ _TOOL_REGISTRY = (
     ("harvest_fulltext", harvest_fulltext),
     ("neural_status", neural_status),
     ("ground_claims", ground_claims),
+    ("citation_hubs", citation_hubs),
+    ("evidence_synthesis", evidence_synthesis),
+    ("corpus_digest", corpus_digest),
+    ("landscape_matrix", landscape_matrix),
+    ("export_bibtex", export_bibtex),
+    ("generate_topic_briefs", generate_topic_briefs),
+    ("coverage_alerts", coverage_alerts),
+    ("search_replications", search_replications),
+    ("replication_summary", replication_summary),
 )
 
 
@@ -352,7 +552,7 @@ def list_tool_names() -> list[str]:
 
 
 def create_server():
-    """Build a standalone FastMCP server exposing the 22 Layer B tools."""
+    """Build a standalone FastMCP server exposing the 31 Layer B tools."""
     from mcp.server.fastmcp import FastMCP
 
     mcp = FastMCP("layer-b-openscholar")

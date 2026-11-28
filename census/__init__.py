@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Headless Census ACS data client and processing library."""
 
-__version__ = "0.208.0"
+__version__ = "0.209.0"
 
 from census.api import (
     DATASETS,
@@ -444,7 +444,160 @@ __all__ = [
     "adjust_for_place",
     "adjust_for_place_and_time",
     "web_choropleth",
+    "side_by_side_choropleth",
+    "ct_county_planning_region_crosswalk",
+    "harmonize_ct_county_counts",
+    "spatiotemporal_bym2",
+    "disease_map_cv",
+    "erreygers_concentration_index",
+    "equity_priority_screen",
+    "suppression_audit",
+    "summarize_plain_language",
+    "validate_analysis_frame",
+    "bivariate_ej_screen",
+    "weighting_sensitivity",
+    "diff_results_bundles",
+    "adjust_multiplicity",
+    "urban_rural_effect_modification",
+    "fgt_poverty_severity",
+    "excess_mortality_counterfactual",
+    "housing_vulnerability_index",
+    "spatial_spillover_decomposition",
+    "stabilize_rare_rates",
+    "run_public_health_audit",
+    "telehealth_readiness_screen",
+    "snap_participation_gap",
+    "two_step_floating_catchment",
+    "heat_vulnerability_index",
+    "disability_support_screen",
+    "education_equity_diagnostic",
+    "childcare_burden_screen",
+    "inequality_convergence_test",
+    "language_access_screen",
+    "community_resilience_balance_sheet",
+    "uninsured_outreach_screen",
+    "classify_hotspot_persistence",
+    "transit_equity_screen",
+    "league_table_rank_intervals",
+    "ej_cumulative_burden_index",
+    "veteran_senior_need_screen",
+    "format_disclosure_safe_table",
+    "atkinson_gini_equity",
+    "syndemic_cooccurrence_screen",
+    "youth_opportunity_index",
+    "check_vintage_alignment",
+    "affordable_housing_deficit",
+    "workforce_shortage_screen",
+    "tier_opportunity_comparison",
+    "respiratory_burden_screen",
+    "maternal_care_desert_screen",
+    "simulate_facility_closure",
+    "real_purchasing_power_gap",
+    "build_svi_index",
+    "lead_hazard_priority_screen",
+    "evacuation_vulnerability_screen",
+    "essential_workforce_exposure_screen",
+    "community_anchor_access_screen",
+    "list_prosocial_screens",
+    "get_prosocial_screen",
+    "broadband_affordability_screen",
+    "utility_infrastructure_screen",
+    "behavioral_health_desert_screen",
+    "energy_burden_liheap_screen",
+    "hard_to_count_outreach_screen",
+    "spatial_theil_decomposition",
+    "pharmacy_desert_screen",
+    "child_nutrition_cep_screen",
+    "disaster_resilience_gap_screen",
+    "displacement_pressure_screen",
+    "dental_care_desert_screen",
+    "homeownership_equity_gap",
+    "commuter_burden_equity_screen",
+    "aging_in_place_vulnerability_screen",
+    "telehealth_chronic_dual_gap_screen",
+    "preschool_enrollment_gap_screen",
+    "harm_reduction_priority_screen",
+    "lint_latex",
+    "compile_latex_pdf",
     "PRODUCTS",
     "dataset_for_product",
     "dataset_product",
 ]
+
+from census.geo_crosswalk import (  # noqa: E402
+    ct_county_planning_region_crosswalk,
+    harmonize_ct_county_counts,
+)
+from census.atkinson_equity import atkinson_gini_equity  # noqa: E402
+from census.bundle_diff import diff_results_bundles  # noqa: E402
+from census.childcare_burden import childcare_burden_screen  # noqa: E402
+from census.climate_vulnerability import heat_vulnerability_index  # noqa: E402
+from census.community_resilience import community_resilience_balance_sheet  # noqa: E402
+from census.cumulative_burden import ej_cumulative_burden_index  # noqa: E402
+from census.rank_intervals import league_table_rank_intervals  # noqa: E402
+from census.inequality_trends import inequality_convergence_test  # noqa: E402
+from census.language_access import language_access_screen  # noqa: E402
+from census.mobility_gap import tier_opportunity_comparison  # noqa: E402
+from census.respiratory_screen import respiratory_burden_screen  # noqa: E402
+from census.maternal_access import maternal_care_desert_screen  # noqa: E402
+from census.hospital_impact import simulate_facility_closure  # noqa: E402
+from census.real_income_gap import real_purchasing_power_gap  # noqa: E402
+from census.svi_builder import build_svi_index  # noqa: E402
+from census.lead_hazard_screen import lead_hazard_priority_screen  # noqa: E402
+from census.evacuation_screen import evacuation_vulnerability_screen  # noqa: E402
+from census.workforce_exposure import essential_workforce_exposure_screen  # noqa: E402
+from census.community_anchor_access import community_anchor_access_screen  # noqa: E402
+from census.screen_catalog import get_prosocial_screen, list_prosocial_screens  # noqa: E402
+from census.broadband_affordability import broadband_affordability_screen  # noqa: E402
+from census.utility_vulnerability import utility_infrastructure_screen  # noqa: E402
+from census.behavioral_health_access import behavioral_health_desert_screen  # noqa: E402
+from census.energy_burden import energy_burden_liheap_screen  # noqa: E402
+from census.hard_to_count import hard_to_count_outreach_screen  # noqa: E402
+from census.spatial_theil import spatial_theil_decomposition  # noqa: E402
+from census.pharmacy_access import pharmacy_desert_screen  # noqa: E402
+from census.child_nutrition_gap import child_nutrition_cep_screen  # noqa: E402
+from census.disaster_resilience_gap import disaster_resilience_gap_screen  # noqa: E402
+from census.displacement_pressure import displacement_pressure_screen  # noqa: E402
+from census.dental_access import dental_care_desert_screen  # noqa: E402
+from census.homeownership_gap import homeownership_equity_gap  # noqa: E402
+from census.commuter_burden import commuter_burden_equity_screen  # noqa: E402
+from census.aging_in_place import aging_in_place_vulnerability_screen  # noqa: E402
+from census.telehealth_chronic_gap import telehealth_chronic_dual_gap_screen  # noqa: E402
+from census.preschool_access import preschool_enrollment_gap_screen  # noqa: E402
+from census.harm_reduction_priority import harm_reduction_priority_screen  # noqa: E402
+from census.digital_divide import telehealth_readiness_screen  # noqa: E402
+from census.disability_access import disability_support_screen  # noqa: E402
+from census.disclosure_table import format_disclosure_safe_table  # noqa: E402
+from census.veteran_senior_need import veteran_senior_need_screen  # noqa: E402
+from census.vintage_checker import check_vintage_alignment  # noqa: E402
+from census.education_equity import education_equity_diagnostic  # noqa: E402
+from census.disease_mapping import disease_map_cv  # noqa: E402
+from census.public_health_audit import run_public_health_audit  # noqa: E402
+from census.ej_screen import bivariate_ej_screen  # noqa: E402
+from census.excess_mortality import excess_mortality_counterfactual  # noqa: E402
+from census.food_access_gap import snap_participation_gap  # noqa: E402
+from census.housing_gap import affordable_housing_deficit  # noqa: E402
+from census.housing_vulnerability import housing_vulnerability_index  # noqa: E402
+from census.workforce_shortage import workforce_shortage_screen  # noqa: E402
+from census.hotspot_persistence import classify_hotspot_persistence  # noqa: E402
+from census.insurance_gap import uninsured_outreach_screen  # noqa: E402
+from census.spatial_access import two_step_floating_catchment  # noqa: E402
+from census.spatial_spillover import spatial_spillover_decomposition  # noqa: E402
+from census.multiplicity import adjust_multiplicity  # noqa: E402
+from census.poverty_severity import fgt_poverty_severity  # noqa: E402
+from census.urban_rural_gradient import urban_rural_effect_modification  # noqa: E402
+from census.weighting_sensitivity import weighting_sensitivity  # noqa: E402
+from census.equity_diagnostics import (  # noqa: E402
+    equity_priority_screen,
+    erreygers_concentration_index,
+)
+from census.plain_language import summarize_plain_language  # noqa: E402
+from census.rate_stabilizer import stabilize_rare_rates  # noqa: E402
+from census.report_tables import compile_latex_pdf, lint_latex  # noqa: E402
+from census.schema_validator import validate_analysis_frame  # noqa: E402
+from census.spatiotemporal_bym2 import spatiotemporal_bym2  # noqa: E402
+from census.suppression_audit import suppression_audit  # noqa: E402
+from census.syndemic_screen import syndemic_cooccurrence_screen  # noqa: E402
+from census.transit_equity import transit_equity_screen  # noqa: E402
+from census.youth_opportunity import youth_opportunity_index  # noqa: E402
+from census.web_maps import side_by_side_choropleth  # noqa: E402

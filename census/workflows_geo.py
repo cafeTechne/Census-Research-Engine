@@ -151,6 +151,8 @@ def spatial_model(
     bias_correct: bool = True,
     method: Optional[str] = None,
     allow_disconnected: bool = False,
+    grid: str = "full",
+    period_col: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Exploratory spatial models (Round 93; Walker 2023 ch. 8): kind="gwr" (geographically weighted regression of
     outcome on predictors; local slopes + non-stationarity test), "classify" (k-means neighbourhood types on
@@ -168,9 +170,9 @@ def spatial_model(
     """
     from census import spatial_models as smod
 
-    if kind not in ("gwr", "classify", "regionalize", "disease_map", "cv", "maup", "diversity"):
+    if kind not in ("gwr", "classify", "regionalize", "disease_map", "spatiotemporal_bym2", "cv", "maup", "diversity"):
         return _fail(errors.INVALID_INPUT,
-                     "kind must be 'gwr', 'classify', 'regionalize', 'disease_map', 'cv', 'maup' or 'diversity'.")
+                     "kind must be 'gwr', 'classify', 'regionalize', 'disease_map', 'spatiotemporal_bym2', 'cv', 'maup' or 'diversity'.")
     try:
         if kind == "diversity":
             from census.disparity import _rep_mats
@@ -239,7 +241,7 @@ def spatial_model(
             if not allow_disconnected:
                 edges, bridges = _bridge_components(d, edges)
             r = disease_map(d, outcome, expected, edges, covariates=predictors or (), threshold=threshold,
-                            method=method or "B2", allow_disconnected=allow_disconnected)
+                            method=method or "B2", allow_disconnected=allow_disconnected, grid=grid)
             if bridges:
                 r["notes"].append(f"The contiguity graph had separate parts; {len(bridges)} bridge edge(s) join each "
                                   f"part to its nearest area: {bridges}.")
@@ -248,6 +250,33 @@ def spatial_model(
             summary = (f"Disease map ({r['method']}) of {outcome} over {len(table)} areas: relative risks "
                        f"{table.relative_risk.min():.2f} to {table.relative_risk.max():.2f}; {int(hi.sum())} area(s) with "
                        f"P(RR > {threshold:g}) >= .8." + (" Validated." if r["validated"] else " Exploratory."))
+        elif kind == "spatiotemporal_bym2":
+            from census.spatiotemporal_bym2 import spatiotemporal_bym2
+            if not outcome or not expected or not period_col:
+                return _fail(errors.INVALID_INPUT,
+                             "kind='spatiotemporal_bym2' needs outcome, expected, and period_col.")
+            uniq_gdf = gdf.drop_duplicates(subset=["GEOID"]).reset_index(drop=True)
+            _, w = _weights_for(uniq_gdf, "queen")
+            pos = {g: k_ for k_, g in enumerate(w.id_order)}
+            edges = sorted({tuple(sorted((pos[a], pos[b]))) for a, nb in w.neighbors.items() for b in nb})
+            if not allow_disconnected:
+                edges, _ = _bridge_components(uniq_gdf, edges)
+            r = spatiotemporal_bym2(
+                pd.DataFrame(gdf.drop(columns=["geometry"])),
+                "GEOID", period_col, outcome, expected,
+                area_order=uniq_gdf["GEOID"].astype(str).tolist(),
+                edges=edges,
+                covariates=predictors or (),
+                threshold=threshold,
+                allow_disconnected=allow_disconnected,
+            )
+            table = r.pop("table")
+            r["area_summary"] = r["area_summary"].to_dict(orient="records")
+            r["period_summary"] = r["period_summary"].to_dict(orient="records")
+            gt = r["global_time_trend"]
+            summary = (f"Spatio-temporal BYM2 ({r['n_areas']} areas x {r['n_periods']} periods): "
+                       f"global period RR {gt['rr_per_period']:.3f} (90% CI {gt['ci90_lower']:.3f}-{gt['ci90_upper']:.3f}). "
+                       "Exploratory.")
         elif kind == "gwr":
             if not outcome or not predictors:
                 return _fail(errors.INVALID_INPUT, "kind='gwr' needs outcome and predictors.")

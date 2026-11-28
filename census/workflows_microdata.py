@@ -704,20 +704,35 @@ def make_web_map(
     scheme: str = "quantiles",
     output_path: Optional[str] = None,
     product: str = "5-year",
+    right_column: Optional[str] = None,
+    title: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Self-contained interactive HTML map (no external servers or tiles): hover
     for each area's estimate, MOE, CV, and reliability; legend reports class
-    separability like the journal maps.
+    separability like the journal maps. Pass ``right_column`` for a side-by-side
+    comparison choropleth (e.g. raw SMR vs. BYM2 smoothed RR).
 
     product: "5-year" (default) or "1-year"; named in the map's data citation.
     Example: make_web_map("frame.parquet", "poverty_rate", "county", 2023, se_col="poverty_rate_se")
     """
-    from census.web_maps import web_choropleth
+    from census.web_maps import side_by_side_choropleth, web_choropleth
     from census.workflows_geo import _with_boundaries
 
     try:
         gdf = _with_boundaries(_load_frame(input_path), level, year)
         path = output_path or f"{_out_dir(None, 'maps')}/{column}_{level}_{year}.html"
+        if right_column:
+            res = side_by_side_choropleth(
+                gdf, column, right_column, out_path=path,
+                title=title or f"{column} vs. {right_column}",
+                left_title=column, right_title=right_column,
+                scheme=scheme, product=product,
+            )
+            return _ok(
+                f"Side-by-side interactive map ({column} vs {right_column}) written ({res.get('n_features')} areas, {res.get('bytes')} bytes).",
+                "open the HTML file in a browser; it makes no network requests",
+                **{k: (str(v) if k == "path" else v) for k, v in dict(res).items()},
+            )
         res = web_choropleth(gdf, column, se_col=se_col, moe_col=moe_col, scheme=scheme, out_path=path,
                              product=product)
     except _ERRORS as exc:

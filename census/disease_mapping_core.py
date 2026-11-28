@@ -109,47 +109,97 @@ def _parts(X, V, lam, sigma, phi):
 
 
 def _fit(y, E, X, V, lam, sigma, phi, z0=None, iters=50):
-    """Newton mode and Laplace log marginal likelihood (Cholesky); returns (ll, z, H factor)."""
+    """Newton mode and Laplace log marginal likelihood (Cholesky); returns (ll, z, eta, H factor, X)."""
     from scipy.linalg import cho_factor, cho_solve
     n, p = X.shape
     d, Qz = _parts(X, V, lam, sigma, phi)
-    A = np.hstack([X, np.eye(n)])
     z = np.zeros(p+n) if z0 is None else z0.copy()
     if z0 is None:
         z[0] = np.log(max(y.sum(), .5)/E.sum())
     for _ in range(iters):
-        eta = A @ z; mu = E*np.exp(eta)
-        g = A.T @ (y-mu) - Qz @ z
-        H = A.T @ (A*mu[:, None]) + Qz
+        eta = X @ z[:p] + z[p:]
+        mu = E*np.exp(eta)
+        r = y - mu
+        g = np.concatenate([X.T @ r, r]) - Qz @ z
+        H = Qz.copy()
+        Xw = X * mu[:, None]
+        H[:p, :p] += X.T @ Xw
+        H[:p, p:] += Xw.T
+        H[p:, :p] += Xw
+        H[p:, p:].flat[:: n + 1] += mu
         step = cho_solve(cho_factor(H), g)
         z += step
         if np.max(np.abs(step)) < 1e-8:
             break
-    eta = A @ z; mu = E*np.exp(eta)
-    H = A.T @ (A*mu[:, None]) + Qz
+    eta = X @ z[:p] + z[p:]
+    mu = E*np.exp(eta)
+    H = Qz.copy()
+    Xw = X * mu[:, None]
+    H[:p, :p] += X.T @ Xw
+    H[:p, p:] += Xw.T
+    H[p:, :p] += Xw
+    H[p:, p:].flat[:: n + 1] += mu
     cf = cho_factor(H)
     ldH = 2*np.sum(np.log(np.diag(cf[0])))
     ldQ = -p*2*np.log(BETA_PRIOR_SD) - np.sum(np.log(d))
     ll = float(np.sum(y*eta - mu) - z @ Qz @ z/2 + ldQ/2 - ldH/2)
-    return ll, z, eta, cf, A
+    return ll, z, eta, cf, X
 
 
-def _var(cf, A):
+def _var(cf, A_or_X):
     from scipy.linalg import cho_solve
+    n, k = A_or_X.shape
+    if k == cf[0].shape[0]:
+        A = A_or_X
+    else:
+        A = np.hstack([A_or_X, np.eye(n)])
     return np.einsum("ij,ji->i", A, cho_solve(cf, A.T))
 
 
-def bym2(y, E, X=None, eigen=None, edges=None) -> Dict[str, Dict[str, Any]]:
+def _eval_grid(y, E, X, V, lam, *, grid: str = "full", log_prior_fn=None):
+    """Evaluate Laplace grid on ``SIGMA_GRID x PHI_GRID`` ('full' = all 70 points; 'coarse_to_fine' = ~26 points)."""
+    if grid not in ("full", "coarse_to_fine"):
+        raise ValueError("grid must be 'full' or 'coarse_to_fine'")
+    n_s, n_p = len(SIGMA_GRID), len(PHI_GRID)
+    cache: Dict[Tuple[int, int], list] = {}
+    z0 = None
+
+    def _run_pt(i: int, j: int):
+        nonlocal z0
+        if (i, j) in cache:
+            return cache[(i, j)]
+        s, ph = float(SIGMA_GRID[i]), float(PHI_GRID[j])
+        ll, z, eta, cf, Xref = _fit(y, E, X, V, lam, s, ph, z0)
+        z0 = z
+        lp = ll + (float(log_prior_fn(s, ph)) if log_prior_fn is not None else 0.0)
+        rec = [lp, s, ph, eta, cf, Xref]
+        cache[(i, j)] = rec
+        return rec
+
+    if grid == "full":
+        for i in range(n_s):
+            for j in range(n_p):
+                _run_pt(i, j)
+    else:
+        coarse_s = [0, 3, 6, n_s - 1]
+        coarse_p = [0, 2, 4, n_p - 1]
+        for i in coarse_s:
+            for j in coarse_p:
+                _run_pt(i, j)
+        best_ij = max(cache, key=lambda ij: cache[ij][0])
+        bi, bj = best_ij
+        for i in range(max(0, bi - 2), min(n_s, bi + 3)):
+            for j in range(max(0, bj - 1), min(n_p, bj + 2)):
+                _run_pt(i, j)
+    return list(cache.values())
+
+
+def bym2(y, E, X=None, eigen=None, edges=None, *, grid: str = "full") -> Dict[str, Dict[str, Any]]:
     """Both estimators from one grid pass: {"B1": ..., "B2": ...}."""
     y = np.asarray(y, float); E = np.asarray(E, float); n = len(y)
     X = np.ones((n, 1)) if X is None else np.column_stack([np.ones(n), np.asarray(X, float).reshape(n, -1)])
     V, lam = eigen if eigen is not None else scaled_icar_eigen(n, edges)
-    fits, z0 = [], None
-    for s in SIGMA_GRID:
-        for ph in PHI_GRID:
-            ll, z, eta, cf, A = _fit(y, E, X, V, lam, s, ph, z0)
-            z0 = z
-            fits.append([ll, s, ph, eta, cf, A])
+    fits = _eval_grid(y, E, X, V, lam, grid=grid)
     lls = np.array([f[0] for f in fits])
     k = int(np.argmax(lls))
     w = np.exp(lls-lls.max()); w /= w.sum()
@@ -162,7 +212,8 @@ def bym2(y, E, X=None, eigen=None, edges=None) -> Dict[str, Dict[str, Any]]:
     for name, m, v in (("B1", fits[k][3], var[k]), ("B2", m2, v2)):
         sd = np.sqrt(np.clip(v, 1e-12, None))
         out[name] = dict(log_rr=m, se=sd, rr=np.exp(m), lower=np.exp(m-Z90*sd), upper=np.exp(m+Z90*sd),
-                         sigma=float(fits[k][1]), phi=float(fits[k][2]), loglik=float(lls[k]), method=name)
+                         sigma=float(fits[k][1]), phi=float(fits[k][2]), loglik=float(lls[k]),
+                         grid_points_evaluated=len(fits), method=name)
     return out
 
 

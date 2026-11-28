@@ -21,6 +21,8 @@ def ground_claims(
     top_k_passages: int = 2,
     vector_model: Optional[str] = None,
     embedder: Optional[Any] = None,
+    second_stage_reranker: Optional[Any] = None,
+    allow_subprocess_neural: bool = False,
 ) -> Dict[str, Any]:
     """Ground a sequence of draft research claims against Layer B's 3-way Hybrid RAG index."""
     cleaned = [str(c).strip() for c in claims if str(c).strip()]
@@ -41,6 +43,8 @@ def ground_claims(
             top_k_passages=top_k_passages,
             vector_model=vector_model,
             embedder=embedder,
+            second_stage_reranker=second_stage_reranker,
+            allow_subprocess_neural=allow_subprocess_neural,
         )
         active_backend = rag["backend"]
         active_vmodel = rag.get("vector_model")

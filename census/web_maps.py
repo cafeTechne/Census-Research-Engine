@@ -112,16 +112,22 @@ h1 { font-size: 18px; margin: 0 0 4px; }
        border-radius: 4px; padding: 6px 8px; font-size: 13px; display: none; max-width: 280px; z-index: 2; }
 #tip b { display: block; margin-bottom: 2px; }
 footer { color: var(--muted); font-size: 12px; margin-top: 12px; }
+details.a11y-summary { margin-top: 12px; background: var(--panel); padding: 8px 12px; border-radius: 6px; font-size: 13px; }
+details.a11y-summary table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+details.a11y-summary th, details.a11y-summary td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #ccc; }
 </style>
 </head>
 <body>
+<main role="main">
 <h1>__TITLE__</h1>
 <p class="sub">__SUBTITLE__</p>
 <div class="wrap">
-<div id="map" aria-label="Choropleth map"></div>
-<div class="legend" id="legend"></div>
+<div id="map" role="img" aria-label="__TITLE__"></div>
+<div class="legend" id="legend" role="region" aria-label="Map legend"></div>
 </div>
-<div id="tip" role="status"></div>
+<div id="tip" role="status" aria-live="polite"></div>
+<details class="a11y-summary"><summary>Accessible data summary (highest and lowest areas)</summary>__A11Y_TABLE__</details>
+</main>
 <footer>__FOOTER__</footer>
 <script type="application/json" id="map-data">__DATA__</script>
 <script>
@@ -277,10 +283,26 @@ def web_choropleth(
     minx, miny, maxx, maxy = g.total_bounds
     tol = float(tolerance_m) if tolerance_m is not None else max(maxx - minx, maxy - miny) / 2000.0
     out = Path(out_path)
+    valid_props = [p for p in props if p["est"] is not None]
+    valid_sorted = sorted(valid_props, key=lambda p: p["est"], reverse=True)
+    summary_rows = valid_sorted[:5] + ([p for p in valid_sorted[-5:] if p not in valid_sorted[:5]])
+    a11y_rows = "".join(
+        f"<tr><td>{html.escape(p['name'])}</td><td>{html.escape(p['geoid'])}</td>"
+        f"<td>{p['est']}</td><td>{p['moe'] if p['moe'] is not None else 'n/a'}</td>"
+        f"<td>{html.escape(p['rel'] or 'n/a')}</td></tr>"
+        for p in summary_rows
+    )
+    a11y_table = (
+        "<table><thead><tr><th scope=\"col\">Area</th><th scope=\"col\">GEOID</th>"
+        f"<th scope=\"col\">{html.escape(column)}</th><th scope=\"col\">MOE</th>"
+        f"<th scope=\"col\">Reliability</th></tr></thead><tbody>{a11y_rows}</tbody></table>"
+        if a11y_rows else "<p>No finite values.</p>"
+    )
     for attempt in range(max_attempts + 1):
         payload["geojson"] = _features(g, tol, props, 0)
         page = (_PAGE.replace("__TITLE__", html.escape(title))
                 .replace("__SUBTITLE__", html.escape(subtitle))
+                .replace("__A11Y_TABLE__", a11y_table)
                 .replace("__FOOTER__", footer)
                 .replace("__DATA__", _json_for_script(payload)))
         raw = page.encode("utf-8")
@@ -297,6 +319,9 @@ def web_choropleth(
                   crs=str(g.crs.to_string()), caption=f"{title}. {subtitle} Boundaries: {binfo['description']}.")
 
 
+COLORBLIND_SAFE_CMAPS = ("viridis", "cividis", "YlGnBu", "PuBuGn", "OrRd", "Blues")
+
+
 def side_by_side_choropleth(
     gdf,
     left_col: str,
@@ -308,18 +333,22 @@ def side_by_side_choropleth(
     title: str = "Side-by-Side Interactive Choropleth Comparison",
     scheme: str = "quantiles",
     k: int = 5,
+    cmap: str = "viridis",
     data_source: str = "",
+    product: str = "5-year",
 ) -> Dict[str, Any]:
     """Write a self-contained, zero-CDN side-by-side HTML comparison of two interactive choropleths (Round 204 / N135)."""
     import tempfile
 
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
+    lt = left_title or left_col
+    rt = right_title or right_col
     with tempfile.TemporaryDirectory() as td:
         lp = Path(td) / "left.html"
         rp = Path(td) / "right.html"
-        lw = web_choropleth(gdf, left_col, out_path=lp, title=left_title or left_col, scheme=scheme, k=k, data_source=data_source)
-        rw = web_choropleth(gdf, right_col, out_path=rp, title=right_title or right_col, scheme=scheme, k=k, data_source=data_source)
+        lw = web_choropleth(gdf, left_col, out_path=lp, title=lt, scheme=scheme, k=k, cmap=cmap, data_source=data_source, product=product)
+        rw = web_choropleth(gdf, right_col, out_path=rp, title=rt, scheme=scheme, k=k, cmap=cmap, data_source=data_source, product=product)
         l_src = html.escape(lp.read_text(encoding="utf-8"), quote=True)
         r_src = html.escape(rp.read_text(encoding="utf-8"), quote=True)
 
@@ -332,10 +361,10 @@ def side_by_side_choropleth(
         ".grid{display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;height:86vh;}"
         "iframe{width:100%;height:100%;border:1px solid #d0dae4;border-radius:6px;background:#fff;}"
         "@media(max-width:900px){.grid{grid-template-columns:1fr;height:auto;}iframe{height:70vh;}}</style>\n"
-        f"</head>\n<body>\n<h1>{html.escape(title)}</h1>\n<div class=\"grid\">\n"
-        f"<iframe sandbox=\"allow-scripts\" srcdoc=\"{l_src}\"></iframe>\n"
-        f"<iframe sandbox=\"allow-scripts\" srcdoc=\"{r_src}\"></iframe>\n"
-        "</div>\n</body>\n</html>\n"
+        f"</head>\n<body>\n<main role=\"main\">\n<h1>{html.escape(title)}</h1>\n<div class=\"grid\">\n"
+        f"<iframe title=\"{html.escape(lt)}\" aria-label=\"{html.escape(lt)}\" sandbox=\"allow-scripts\" srcdoc=\"{l_src}\"></iframe>\n"
+        f"<iframe title=\"{html.escape(rt)}\" aria-label=\"{html.escape(rt)}\" sandbox=\"allow-scripts\" srcdoc=\"{r_src}\"></iframe>\n"
+        "</div>\n</main>\n</body>\n</html>\n"
     )
     out.write_text(page, encoding="utf-8")
     return {
@@ -344,6 +373,9 @@ def side_by_side_choropleth(
         "bytes": len(page.encode("utf-8")),
         "left_col": left_col,
         "right_col": right_col,
+        "cmap": cmap,
+        "colorblind_safe": cmap in COLORBLIND_SAFE_CMAPS,
+        "n_features": int(len(gdf)),
         "left_features": int(len(gdf)),
         "right_features": int(len(gdf)),
     }

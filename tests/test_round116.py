@@ -3,13 +3,14 @@
 from pathlib import Path
 
 from census.manifest.methods import METHODS
+from census.references import TOOL_SOURCES
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_readme_and_preregistered_recipe_counts_match_engine():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "81 MCP tools" in readme
+    assert f"{len(TOOL_SOURCES)} MCP tools" in readme
     assert f"{len(METHODS)} pre-registered manifest methods" in readme
     assert "40 offline-tested agent routing contracts" in readme
 

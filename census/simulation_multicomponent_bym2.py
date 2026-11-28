@@ -101,5 +101,94 @@ def run_multicomponent_bym2_calibration(
     }
 
 
+def _eval_validation_cell(spec: Tuple[float, float, float, int, int]) -> Dict[str, Any]:
+    median_e, sigma, phi, n_draws, seed = spec
+    return run_multicomponent_bym2_calibration(
+        n_draws=n_draws,
+        median_e=median_e,
+        sigma=sigma,
+        phi=phi,
+        seed=seed,
+    )
+
+
+def run_multicomponent_bym2_validation_grid(
+    *,
+    n_draws: int = 500,
+    out_md_path: str | None = "docs/audits/multicomponent_bym2_validation.md",
+    max_workers: int = 4,
+) -> Dict[str, Any]:
+    """Pre-specified 4-cell x 500-draw finite-sample validation of multi-component & island-aware BYM2 (B3).
+
+    Pre-specified criterion (matching Round 96/104):
+    - Connected 90% CI coverage in [0.86, 0.94] in every cell
+    - Island 90% CI coverage in [0.86, 0.94] in every cell
+    - BYM2 RMSE < raw SMR RMSE in every cell
+    - Exceedance precision at P(RR > 1.2) >= 0.80 at least 0.75 in every cell
+    """
+    from concurrent.futures import ProcessPoolExecutor
+    from pathlib import Path
+
+    specs = [
+        (30.0, 0.35, 0.50, int(n_draws), 21501),
+        (30.0, 0.35, 0.80, int(n_draws), 21502),
+        (60.0, 0.35, 0.50, int(n_draws), 21503),
+        (60.0, 0.35, 0.80, int(n_draws), 21504),
+    ]
+    if max_workers > 1:
+        with ProcessPoolExecutor(max_workers=min(int(max_workers), len(specs))) as ex:
+            cells = list(ex.map(_eval_validation_cell, specs))
+    else:
+        cells = [_eval_validation_cell(s) for s in specs]
+
+    for c in cells:
+        c["passed"] = bool(
+            0.86 <= c["coverage_connected_90"] <= 0.94
+            and 0.86 <= c["coverage_islands_90"] <= 0.94
+            and c["bym2_beats_raw_smr"]
+            and (c["exceedance_precision_p80"] is None or c["exceedance_precision_p80"] >= 0.75)
+        )
+    all_passed = all(c["passed"] for c in cells)
+    summary = {
+        "ok": True,
+        "n_draws_per_cell": int(n_draws),
+        "n_cells": len(cells),
+        "all_cells_passed": all_passed,
+        "criterion": "connected_90 in [0.86,0.94] AND islands_90 in [0.86,0.94] AND rmse_bym2 < rmse_raw_smr AND exc_prec >= 0.75",
+        "cells": cells,
+    }
+    if out_md_path is not None:
+        lines = [
+            "# Multi-Component & Island-Aware BYM2 (`B3`) Finite-Sample Validation",
+            "",
+            f"- **Design:** 4-component graph (two 4×4 disconnected rook lattices + 2 isolated islands; `n = 34` areas), **`{n_draws}` Monte Carlo draws per cell** (`{len(cells) * int(n_draws)}` total draws).",
+            f"- **Pre-specified criterion:** Connected 90% CI coverage ∈ `[0.86, 0.94]`, island 90% CI coverage ∈ `[0.86, 0.94]`, `RMSE(BYM2) < RMSE(raw SMR)`, and exceedance precision (`P(RR > 1.2) ≥ 0.80`) ≥ `0.75` in **every** cell.",
+            f"- **Verdict:** **`{'PASSED (validated for median E >= 30)' if all_passed else 'FAILED (stays exploratory)'}`**.",
+            "",
+            "| Median E | σ | φ | Connected 90% Cov | Island 90% Cov | RMSE BYM2 | RMSE Raw SMR | Exc. Prec (≥0.8) | Pass? |",
+            "| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |",
+        ]
+        for c in cells:
+            ep = f"{c['exceedance_precision_p80']:.4f}" if c["exceedance_precision_p80"] is not None else "n/a"
+            lines.append(
+                f"| {c['median_e']:.0f} | {c['sigma']:.2f} | {c['phi']:.2f} | "
+                f"{c['coverage_connected_90']:.4f} | {c['coverage_islands_90']:.4f} | "
+                f"{c['rmse_bym2']:.4f} | {c['rmse_raw_smr']:.4f} | {ep} | {'Yes' if c['passed'] else 'No'} |"
+            )
+        p = Path(out_md_path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return summary
+
+
 if __name__ == "__main__":
-    print(json.dumps(run_multicomponent_bym2_calibration(n_draws=30), indent=2))
+    import argparse
+
+    ap = argparse.ArgumentParser(description="Multi-component BYM2 simulation calibration / 500-draw validation.")
+    ap.add_argument("--validate-grid", action="store_true")
+    ap.add_argument("--draws", type=int, default=30)
+    args = ap.parse_args()
+    if args.validate_grid:
+        print(json.dumps(run_multicomponent_bym2_validation_grid(n_draws=args.draws), indent=2))
+    else:
+        print(json.dumps(run_multicomponent_bym2_calibration(n_draws=args.draws), indent=2))

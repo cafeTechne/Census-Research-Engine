@@ -63,6 +63,8 @@ def query_hybrid_rag(
     embedder: Optional[Any] = None,
     allow_subprocess_neural: bool = False,
     expand_synonyms: bool = True,
+    second_stage_reranker: Optional[Any] = None,
+    second_stage_top_n: int = 10,
     min_year: Optional[int] = None,
     domain_filter: Optional[str] = None,
     export_bib_path: Optional[str | Path] = None,
@@ -95,6 +97,7 @@ def query_hybrid_rag(
     # Optional 3rd RRF signal: cosine similarity from vectors.sqlite if present & non-empty
     vpath = Path(vector_db_path) if vector_db_path is not None else resolve_index_path(db_path).with_name("vectors.sqlite")
     vec_hits: List[Dict[str, Any]] = []
+    vec_passage_hits: List[Dict[str, Any]] = []
     used_vector = False
     active_vector_model: Optional[str] = None
     if vpath.exists() and vector_model != "none":
@@ -119,10 +122,56 @@ def query_hybrid_rag(
                     if allow_subprocess_neural and DEFAULT_SSD_NEURAL_VENV.exists():
                         vstore = LocalVectorStore(db_path=vpath, embedder=SubprocessNeuralEmbedder(neural_models[0]))
         if vstore.stats()["vector_count"] > 0:
-            vec_hits = vstore.search(query, top_k=max(top_k_papers * 3, 20), min_year=min_year)
-            used_vector = len(vec_hits) > 0
+            vec_hits = vstore.search(query, top_k=max(top_k_papers * 3, 20), min_year=min_year, item_kind="paper")
+            vec_passage_hits = vstore.search(query, top_k=max(top_k_passages * 2, 10), item_kind="passage")
+            used_vector = len(vec_hits) > 0 or len(vec_passage_hits) > 0
             if used_vector:
                 active_vector_model = vstore.embedder.model_name
+
+    # Round 225: RRF-fuse FTS5 passage hits with semantic psg:* passage vectors when available
+    if vec_passage_hits:
+        psg_by_id: Dict[str, Dict[str, Any]] = {}
+        fts_psg_rank: Dict[str, int] = {}
+        for r_idx, psg in enumerate(passages, 1):
+            pid = str(psg.get("passage_id") or f"fts_{r_idx}")
+            fts_psg_rank[pid] = r_idx
+            psg_by_id[pid] = dict(psg)
+        vec_psg_rank: Dict[str, int] = {}
+        missing_pids: List[str] = []
+        for r_idx, vh in enumerate(vec_passage_hits, 1):
+            raw_id = str(vh.get("paperId") or "")
+            pid = raw_id[4:] if raw_id.startswith("psg:") else raw_id
+            vec_psg_rank[pid] = r_idx
+            if pid not in psg_by_id:
+                missing_pids.append(pid)
+        if missing_pids and pas_idx.db_path.exists():
+            import sqlite3
+
+            with sqlite3.connect(pas_idx.db_path) as pconn:
+                qmarks = ",".join("?" for _ in missing_pids)
+                for row in pconn.execute(
+                    f"SELECT passage_id, doc_path, doc_name, doc_sha256, page, text FROM passages WHERE passage_id IN ({qmarks})",
+                    tuple(missing_pids),
+                ).fetchall():
+                    psg_by_id[str(row[0])] = {
+                        "passage_id": row[0],
+                        "doc_path": row[1],
+                        "doc_name": row[2],
+                        "source_sha256": row[3],
+                        "page": row[4],
+                        "text": row[5],
+                    }
+        fused_psg: List[Dict[str, Any]] = []
+        for pid, psg in psg_by_id.items():
+            sc = 0.0
+            if pid in fts_psg_rank:
+                sc += 1.0 / (rrf_k + fts_psg_rank[pid])
+            if pid in vec_psg_rank:
+                sc += 1.0 / (rrf_k + vec_psg_rank[pid])
+            psg["rrf_score"] = round(sc, 6)
+            fused_psg.append(psg)
+        fused_psg.sort(key=lambda x: x["rrf_score"], reverse=True)
+        passages = fused_psg
 
     fts_rank = {p.get("paperId") or p.get("title"): r for r, p in enumerate(fts_papers, 1)}
     bm25_rank = {p.get("paperId") or p.get("title"): r for r, p in enumerate(bm25_papers, 1)}
@@ -149,7 +198,36 @@ def query_hybrid_rag(
         p["rrf_score"] = round(score, 6)
         fused_papers.append(p)
     fused_papers.sort(key=lambda x: x["rrf_score"], reverse=True)
-    selected_papers = fused_papers[:top_k_papers]
+    # Collapse cross-source DOI / normalized-title duplicates before selection/reranking
+    from .maintenance import normalize_doi
+
+    deduped_fused: List[Dict[str, Any]] = []
+    seen_dois: set[str] = set()
+    seen_titles: set[str] = set()
+    for p in fused_papers:
+        nd = normalize_doi(p.get("doi"))
+        nt = " ".join(strip_jats_html(p.get("title") or "").lower().split())
+        if nd and nd in seen_dois:
+            continue
+        if nt and nt in seen_titles:
+            continue
+        if nd:
+            seen_dois.add(nd)
+        if nt:
+            seen_titles.add(nt)
+        deduped_fused.append(p)
+    fused_papers = deduped_fused
+
+    used_second_stage: Optional[str] = None
+    if second_stage_reranker is not None and fused_papers:
+        cand = fused_papers[: max(int(second_stage_top_n), int(top_k_papers))]
+        reranked = second_stage_reranker.rerank(query, cand, top_k=top_k_papers)
+        selected_papers = reranked[:top_k_papers]
+        used_second_stage = getattr(second_stage_reranker, "model_id", None) or getattr(
+            second_stage_reranker, "active_backend", "custom"
+        )
+    else:
+        selected_papers = fused_papers[:top_k_papers]
     selected_passages = passages[:top_k_passages]
 
     citations: List[Dict[str, Any]] = []
@@ -215,7 +293,12 @@ def query_hybrid_rag(
         "ok": True,
         "status": "exploratory_hypothesis_seed",
         "query": query,
-        "backend": f"rrf(fts5+{reranker.active_backend}{f'+vector({active_vector_model})' if used_vector else ''})+passages",
+        "backend": (
+            f"rrf(fts5+{reranker.active_backend}"
+            f"{f'+vector({active_vector_model})' if used_vector else ''})"
+            f"{f'+rerank2({used_second_stage})' if used_second_stage else ''}"
+            f"+passages"
+        ),
         "vector_model": active_vector_model,
         "expanded_terms": added_syns,
         "filters": {"min_year": min_year, "domain_filter": domain_filter},

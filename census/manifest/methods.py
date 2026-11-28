@@ -1666,6 +1666,8 @@ def _run_disease_map(a, args, frame, level, replicates, correction, ctx):
     from ..disease_mapping import disease_map
     edges = args.get("edges")
     bridges = []
+    allow_disconnected = bool(args.get("allow_disconnected", False))
+    grid = str(args.get("grid", "full"))
     if edges is None:
         if ctx.get("edges") is not None:
             edges = ctx["edges"]
@@ -1683,13 +1685,16 @@ def _run_disease_map(a, args, frame, level, replicates, correction, ctx):
                 _, w = _weights_for(gdf_aligned, "queen")
                 pos = {g: k_ for k_, g in enumerate(w.id_order)}
                 edges = sorted({tuple(sorted((pos[u], pos[v]))) for u, nb in w.neighbors.items() for v in nb})
-                edges, bridges = _bridge_components(gdf_aligned, edges)
+                if not allow_disconnected:
+                    edges, bridges = _bridge_components(gdf_aligned, edges)
         if edges is None:
             raise ValueError("disease_map requires neighbour edges (args.edges or spatial boundary context)")
     res = disease_map(
         frame, a["observed"], a["expected"], edges=edges,
         covariates=args.get("covariates") or (), threshold=float(args.get("threshold", 1.2)),
         method=str(args.get("method", "B3")),
+        allow_disconnected=allow_disconnected,
+        grid=grid,
     )
     if bridges:
         res.setdefault("notes", []).append(
@@ -1736,14 +1741,19 @@ def _check_disease_map(stage, ctx):
         if exp not in names:
             errors.append(f"{label}: expected {exp!r} is not a manifest variable")
         args = a.get("args") or {}
-        bad = set(args) - {"covariates", "threshold", "method", "edges"}
+        bad = set(args) - {"covariates", "threshold", "method", "edges", "allow_disconnected", "grid"}
         if bad:
             errors.append(f"{label}: unsupported args {sorted(bad)}")
         method = str(args.get("method", "B3"))
         if method not in ("B1", "B2", "B3"):
             errors.append(f"{label}: method must be one of B1, B2, B3")
+        grid = str(args.get("grid", "full"))
+        if grid not in ("full", "coarse_to_fine"):
+            errors.append(f"{label}: grid must be 'full' or 'coarse_to_fine'")
         if not ctx.get("exploratory") and method != "B3":
             errors.append(f"{label}: confirmatory disease_map requires args.method='B3' (Round 104)")
+        if not ctx.get("exploratory") and grid != "full":
+            errors.append(f"{label}: confirmatory disease_map requires args.grid='full'")
     elif stage == "hypothesis":
         h = ctx["h"]
         if not (h.get("geoid") or h.get("area")):

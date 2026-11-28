@@ -314,6 +314,80 @@ def _restore_dtypes(out: pd.DataFrame, like: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def ct_county_planning_region_crosswalk(direction: str = "legacy_to_planning") -> pd.DataFrame:
+    """Build exact tract-share weights between CT's 8 legacy counties (pre-2022) and 9 planning regions (2022+).
+
+    Derived deterministically from the bundled Census relationship file ``data/geo_crosswalks/ct_tract_2020_2022.csv``.
+    Each ``source_geoid``'s weights sum to 1.0 so additive counts (deaths, population) are conserved.
+    """
+    from .geo_crosswalk import CT_RECODE_FILE
+
+    if direction not in ("legacy_to_planning", "planning_to_legacy"):
+        raise ValueError("direction must be 'legacy_to_planning' or 'planning_to_legacy'")
+    df = pd.read_csv(CT_RECODE_FILE, dtype=str)
+    c_legacy = df["geoid_2020"].str.strip().str[:5]
+    c_plan = df["geoid_2022"].str.strip().str[:5]
+    if direction == "legacy_to_planning":
+        pairs = pd.DataFrame({"source_geoid": c_legacy, "target_geoid": c_plan})
+    else:
+        pairs = pd.DataFrame({"source_geoid": c_plan, "target_geoid": c_legacy})
+    counts = pairs.groupby(["source_geoid", "target_geoid"], as_index=False).size().rename(columns={"size": "n_tracts"})
+    totals = counts.groupby("source_geoid")["n_tracts"].transform("sum")
+    counts["weight"] = counts["n_tracts"].astype(float) / totals.astype(float)
+    out = counts[["source_geoid", "target_geoid", "weight", "n_tracts"]].sort_values(
+        ["source_geoid", "target_geoid"]
+    ).reset_index(drop=True)
+    out.attrs.update({
+        "direction": direction,
+        "weight_type": "tract_share",
+        "source_file": CT_RECODE_FILE,
+        "note": "Tract-share weights from official Census 2020-to-2022 CT tract recode; additive counts conserved.",
+    })
+    return out
+
+
+def harmonize_ct_county_counts(
+    frame: pd.DataFrame,
+    count_cols: Sequence[str],
+    *,
+    geoid_col: str = "GEOID",
+    direction: str = "legacy_to_planning",
+    round_counts: bool = False,
+) -> pd.DataFrame:
+    """Apportion Connecticut county additive counts between legacy counties (09001-09015) and planning regions (09110-09190).
+
+    Non-Connecticut rows are passed through unchanged. Only additive count columns (e.g. deaths, population)
+    should be passed in ``count_cols``; derive rates/percentages afterwards.
+    """
+    cols = [str(c) for c in count_cols]
+    if not cols:
+        raise ValueError("count_cols must contain at least one additive count column")
+    cw = ct_county_planning_region_crosswalk(direction=direction)
+    src_set = set(cw["source_geoid"])
+    df = frame.copy()
+    df[geoid_col] = df[geoid_col].astype(str).str.zfill(5)
+    is_ct_src = df[geoid_col].isin(src_set)
+    if not is_ct_src.any():
+        return df
+
+    other = df.loc[~is_ct_src, [geoid_col, *cols]].copy()
+    ct_src = df.loc[is_ct_src, [geoid_col, *cols]].copy()
+    for c in cols:
+        ct_src[c] = pd.to_numeric(ct_src[c], errors="coerce")
+    merged = ct_src.merge(cw[["source_geoid", "target_geoid", "weight"]], left_on=geoid_col, right_on="source_geoid", how="inner")
+    for c in cols:
+        merged[c] = merged[c] * merged["weight"]
+    ct_tgt = merged.groupby("target_geoid", as_index=False)[cols].sum().rename(columns={"target_geoid": geoid_col})
+    if round_counts:
+        for c in cols:
+            ct_tgt[c] = np.round(ct_tgt[c])
+    out = pd.concat([other, ct_tgt], ignore_index=True)
+    out.attrs["ct_harmonized_direction"] = direction
+    out.attrs["ct_source_rows"] = int(is_ct_src.sum())
+    out.attrs["ct_target_rows"] = int(len(ct_tgt))
+    return out
+
+
 __all__ = [
     "ACS_2010_BOUNDARY_CHANGES",
     "ACS_2010_COUNTY_RECODES",

@@ -964,5 +964,7 @@ from census.geo_crosswalk_io import (  # noqa: E402, F401
     _restore_dtypes,
     _split_by_weight,
     _weight_kind,
+    ct_county_planning_region_crosswalk,
+    harmonize_ct_county_counts,
     harmonize_panel,
 )

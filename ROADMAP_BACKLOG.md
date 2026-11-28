@@ -100,7 +100,7 @@ unless the owner asks; implement only the lowest-numbered `PLAN_ROUND_<n>.md`.**
 | N125 | Missing manifest citation keys in `census/references.py` (10 keys registered + hygiene invariant) | R104–R114 | bug | 119 (closed) |
 | N127 | Layer B Tier 2 Neural Hybrid RAG (Option B): isolated `venv-neural` on Samsung 850 EVO SSD with dense scientific embeddings (`BAAI/bge-small-en-v1.5`, 2,631 vectors) coexisting with `hash_projection_d256`, keeping Layer A `.venv` and `pyproject.toml` untouched | owner, 2026-11-27 | layer_b enhancement | 186 (closed) |
 | N128 | Age-standardized & ERS rural-urban stratified county mortality workflow to resolve NY+PA urban-rural crude-rate confounding observed in the 11-cause atlas (R188) | R188 | epi / confounding | 197 (closed) |
-| N129 | Head-to-head CPU benchmark of cross-encoder reranking (`OpenScholar/OpenScholar_Reranker` / `BAAI/bge-reranker-base`) over top-10 RRF candidates in Layer B | R186 | layer_b / rag | open |
+| N129 | Head-to-head CPU benchmark of cross-encoder reranking (`OpenScholar/OpenScholar_Reranker` / `BAAI/bge-reranker-base`) over top-10 RRF candidates in Layer B | R186 | layer_b / rag | 213 (closed) |
 | N130 | Seamless subprocess query-encoding bridge from `.venv` to SSD `venv-neural` so Layer B MCP/CLI uses `BAAI/bge-small-en-v1.5` without requiring users to swap interpreters | R186/R190 | layer_b / ops | 196 (closed) |
 | N131 | Multi-source open-access full-text harvesting (Unpaywall / PMC OAI-PMH / arXiv HTML fallback) to overcome Europe PMC `fullTextXML` HTTP 500s on non-OA records | R186/R190 | layer_b / data | 201 (closed) |
 | N132 | National 50-state + DC county mortality & ACS atlas with multi-component BYM2 handling for AK/HI/island counties | R188 | scale / spatial | 200 (closed) |

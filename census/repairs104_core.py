@@ -138,20 +138,16 @@ def nn_match_att_t(y, T, X, M: int = 4, level: float = .90) -> Dict[str, float]:
 PC_LAMBDA = -np.log(0.01) / 1.0  # P(sigma > 1.0) = 0.01 (Riebler et al. 2016 default)
 
 
-def bym2_pc(y, E, X=None, eigen=None, edges=None, level: float = .90) -> Dict[str, Any]:
+def bym2_pc(y, E, X=None, eigen=None, edges=None, level: float = .90, *, grid: str = "full") -> Dict[str, Any]:
     """BYM2 grid integration with Riebler et al. (2016) PC prior on sigma and log-grid Jacobian (log w_prior =
     log(sigma) - lambda * sigma), fixing the implicit 1/sigma pile-up at sigma = 0.03."""
     y = np.asarray(y, float); E = np.asarray(E, float); n = len(y)
     X = np.ones((n, 1)) if X is None else np.column_stack([np.ones(n), np.asarray(X, float).reshape(n, -1)])
     V, lam = eigen if eigen is not None else dmc.scaled_icar_eigen(n, edges)
-    fits, z0 = [], None
-    for s in dmc.SIGMA_GRID:
-        # Prior on log(sigma): p(sigma) * |d sigma / d log sigma| = lambda * exp(-lambda * sigma) * sigma
-        log_prior = float(np.log(s) - PC_LAMBDA * s)
-        for ph in dmc.PHI_GRID:
-            ll, z, eta, cf, A = dmc._fit(y, E, X, V, lam, s, ph, z0)
-            z0 = z
-            fits.append([ll + log_prior, s, ph, eta, cf, A])
+    fits = dmc._eval_grid(
+        y, E, X, V, lam, grid=grid,
+        log_prior_fn=lambda s, _ph: float(np.log(s) - PC_LAMBDA * s),
+    )
     lps = np.array([f[0] for f in fits])
     k = int(np.argmax(lps))
     w = np.exp(lps - lps.max()); w /= w.sum()
@@ -163,7 +159,8 @@ def bym2_pc(y, E, X=None, eigen=None, edges=None, level: float = .90) -> Dict[st
     sd = np.sqrt(np.clip(v2, 1e-12, None))
     zcrit = float(stats.norm.ppf(0.5 + level / 2.0))
     return dict(log_rr=m2, se=sd, rr=np.exp(m2), lower=np.exp(m2 - zcrit * sd), upper=np.exp(m2 + zcrit * sd),
-                sigma=float(fits[k][1]), phi=float(fits[k][2]), logpost=float(lps[k]), method="B3_pc")
+                sigma=float(fits[k][1]), phi=float(fits[k][2]), logpost=float(lps[k]),
+                grid_points_evaluated=len(fits), method="B3_pc")
 
 
 # ---------------------------------------------------------------------------

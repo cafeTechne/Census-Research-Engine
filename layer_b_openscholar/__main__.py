@@ -143,6 +143,8 @@ def main(argv: list[str] | None = None) -> int:
     p_rag.add_argument("--min-year", type=int, default=None)
     p_rag.add_argument("--domain", default=None)
     p_rag.add_argument("--bib-out", default=None, help="Optional BibTeX output path.")
+    p_rag.add_argument("--rerank-model", default=None, help="Optional 2nd-stage cross-encoder model (e.g. BAAI/bge-reranker-base).")
+    p_rag.add_argument("--subprocess-neural", action="store_true", help="Delegate neural query embedding to SSD venv-neural when torch is absent.")
     p_rag.add_argument("--out", default=None, help="Optional Markdown file path to save context_markdown.")
 
     p_exp = sub.add_parser("expand-citations", help="Expand 1-hop OpenAlex citing works for a seed work ID into FTS5.")
@@ -164,6 +166,12 @@ def main(argv: list[str] | None = None) -> int:
     p_vec.add_argument("--vectors-db", default=None)
     p_vec.add_argument("--model", default=None, help="Optional SentenceTransformer model name (e.g. BAAI/bge-small-en-v1.5) or 'hash'.")
 
+    p_sa = sub.add_parser("sync-all", help="Incrementally embed BOTH papers and full-text passages via warm neural worker.")
+    p_sa.add_argument("--db", default=None)
+    p_sa.add_argument("--passages-db", default=None)
+    p_sa.add_argument("--vectors-db", default=None)
+    p_sa.add_argument("--model", default="BAAI/bge-small-en-v1.5")
+
     p_ft = sub.add_parser("harvest-fulltext", help="Harvest open-access Europe PMC JATS XML full-text sections into passages.sqlite.")
     p_ft.add_argument("--db", default=None)
     p_ft.add_argument("--passages-db", default=None)
@@ -180,6 +188,8 @@ def main(argv: list[str] | None = None) -> int:
     p_gc.add_argument("--passages-db", default=None)
     p_gc.add_argument("--vectors-db", default=None)
     p_gc.add_argument("--model", default=None, help="Optional vector model name (e.g. BAAI/bge-small-en-v1.5).")
+    p_gc.add_argument("--rerank-model", default=None, help="Optional 2nd-stage cross-encoder model (e.g. BAAI/bge-reranker-base).")
+    p_gc.add_argument("--subprocess-neural", action="store_true", help="Delegate neural query embedding to SSD venv-neural when torch is absent.")
     p_gc.add_argument("--out-md", default=None, help="Optional Markdown audit output path.")
     p_gc.add_argument("--title", default="Layer B Claim Grounding Audit")
 
@@ -194,6 +204,62 @@ def main(argv: list[str] | None = None) -> int:
 
     p_tr = sub.add_parser("domain-trends", help="Analyze per-domain publication velocity, citations, and OA PDF rates.")
     p_tr.add_argument("--db", default=None)
+
+    p_hub = sub.add_parser("citation-hubs", help="Identify foundational high-citation hubs and recent rising papers.")
+    p_hub.add_argument("--db", default=None)
+    p_hub.add_argument("--top-seminal", type=int, default=10)
+    p_hub.add_argument("--top-rising", type=int, default=10)
+    p_hub.add_argument("--since", type=int, default=2023)
+    p_hub.add_argument("--domain", default=None)
+
+    p_syn = sub.add_parser("synthesize-evidence", help="Synthesize study-design mix and directional tensions for a query.")
+    p_syn.add_argument("query", help="Domain research query.")
+    p_syn.add_argument("--db", default=None)
+    p_syn.add_argument("--passages-db", default=None)
+    p_syn.add_argument("--top-k", type=int, default=12)
+
+    p_dig = sub.add_parser("corpus-digest", help="Generate unified Layer B corpus health, vector parity, and rising-hubs digest.")
+    p_dig.add_argument("--db", default=None)
+    p_dig.add_argument("--passages-db", default=None)
+    p_dig.add_argument("--vectors-db", default=None)
+    p_dig.add_argument("--out-md", default=None)
+
+    p_lm = sub.add_parser("landscape-matrix", help="Run multiple queries and emit an evidence-density landscape matrix.")
+    p_lm.add_argument("queries", nargs="+", help="One or more domain research queries.")
+    p_lm.add_argument("--db", default=None)
+    p_lm.add_argument("--passages-db", default=None)
+    p_lm.add_argument("--vectors-db", default=None)
+    p_lm.add_argument("--top-k", type=int, default=8)
+
+    p_bib = sub.add_parser("export-bibtex", help="Query Hybrid RAG and export deterministic BibTeX or CSL-JSON.")
+    p_bib.add_argument("query", help="Domain research query.")
+    p_bib.add_argument("--db", default=None)
+    p_bib.add_argument("--passages-db", default=None)
+    p_bib.add_argument("--top-k", type=int, default=10)
+    p_bib.add_argument("--format", choices=["bibtex", "csl"], default="bibtex")
+    p_bib.add_argument("--out", default=None)
+
+    p_tb = sub.add_parser("topic-briefs", help="Generate batch Markdown + BibTeX evidence briefs for multiple queries.")
+    p_tb.add_argument("queries", nargs="+", help="One or more domain research queries.")
+    p_tb.add_argument("--db", default=None)
+    p_tb.add_argument("--passages-db", default=None)
+    p_tb.add_argument("--vectors-db", default=None)
+    p_tb.add_argument("--top-k", type=int, default=8)
+    p_tb.add_argument("--out-dir", default=None)
+
+    p_ca = sub.add_parser("coverage-alerts", help="Audit local Layer B corpus topic coverage and flag stale/missing domains.")
+    p_ca.add_argument("--topics", nargs="*", default=None)
+    p_ca.add_argument("--db", default=None)
+    p_ca.add_argument("--min-papers", type=int, default=5)
+    p_ca.add_argument("--since", type=int, default=2021)
+
+    p_rs = sub.add_parser("replication-search", help="Search the SQLite+FTS5 Replication & Calibration Ledger.")
+    p_rs.add_argument("query", help="FTS5 search query over replications and disparity experiments.")
+    p_rs.add_argument("--ledger-db", default=None)
+    p_rs.add_argument("--limit", type=int, default=10)
+
+    p_rsum = sub.add_parser("replication-summary", help="Print status summary of the Replication & Calibration Ledger.")
+    p_rsum.add_argument("--ledger-db", default=None)
     p_tr.add_argument("--top", type=int, default=15)
 
     p_cmp = sub.add_parser("compact-corpus", help="Verify FTS5 integrity, prune orphan vectors, and VACUUM SSD SQLite DBs.")
@@ -306,6 +372,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.cmd == "rag-query":
+        from .neural_bridge import resolve_second_stage_reranker
+
+        rr2 = resolve_second_stage_reranker(args.rerank_model)
         rep = query_hybrid_rag(
             args.query,
             db_path=args.db,
@@ -315,6 +384,8 @@ def main(argv: list[str] | None = None) -> int:
             min_year=args.min_year,
             domain_filter=args.domain,
             export_bib_path=args.bib_out,
+            second_stage_reranker=rr2,
+            allow_subprocess_neural=bool(args.subprocess_neural),
         )
         if args.out:
             Path(args.out).parent.mkdir(parents=True, exist_ok=True)
@@ -345,6 +416,19 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(rep, indent=2))
         return 0
 
+    if args.cmd == "sync-all":
+        from .vector_store import sync_all_vectors
+
+        rep = sync_all_vectors(
+            db_path=args.db,
+            passages_db_path=args.passages_db,
+            vector_db_path=args.vectors_db,
+            model_name=args.model,
+            allow_subprocess_neural=True,
+        )
+        print(json.dumps(rep, indent=2))
+        return 0
+
     if args.cmd == "harvest-fulltext":
         rep = harvest_epmc_fulltext(
             db_path=args.db,
@@ -361,12 +445,17 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.cmd == "ground-claims":
+        from .neural_bridge import resolve_second_stage_reranker
+
+        rr2 = resolve_second_stage_reranker(args.rerank_model)
         rep = ground_claims(
             args.claims,
             db_path=args.db,
             passages_db_path=args.passages_db,
             vector_db_path=args.vectors_db,
             vector_model=args.model,
+            second_stage_reranker=rr2,
+            allow_subprocess_neural=bool(args.subprocess_neural),
         )
         if args.out_md:
             write_grounding_markdown(rep, args.out_md, title=args.title)
@@ -398,6 +487,113 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "domain-trends":
         rep = analyze_domain_trends(db_path=args.db, top_n=args.top)
+        print(json.dumps(rep, indent=2))
+        return 0
+
+    if args.cmd == "citation-hubs":
+        from .citation_hubs import detect_citation_hubs
+
+        rep = detect_citation_hubs(
+            db_path=args.db,
+            top_k_seminal=args.top_seminal,
+            top_k_rising=args.top_rising,
+            recent_cutoff_year=args.since,
+            domain_filter=args.domain,
+        )
+        print(json.dumps(rep, indent=2))
+        return 0
+
+    if args.cmd == "synthesize-evidence":
+        from .mcp_server import evidence_synthesis
+
+        rep = evidence_synthesis(
+            args.query,
+            db_path=args.db,
+            passages_db_path=args.passages_db,
+            top_k_papers=args.top_k,
+        )
+        print(json.dumps(rep, indent=2))
+        return 0
+
+    if args.cmd == "corpus-digest":
+        from .corpus_report import build_corpus_digest
+
+        rep = build_corpus_digest(
+            db_path=args.db,
+            passages_db_path=args.passages_db,
+            vector_db_path=args.vectors_db,
+            out_md_path=args.out_md,
+        )
+        print(json.dumps(rep, indent=2))
+        return 0
+
+    if args.cmd == "landscape-matrix":
+        from .landscape_matrix import build_landscape_matrix
+
+        rep = build_landscape_matrix(
+            args.queries,
+            db_path=args.db,
+            passages_db_path=args.passages_db,
+            vector_db_path=args.vectors_db,
+            top_k_papers=args.top_k,
+        )
+        print(json.dumps(rep, indent=2))
+        return 0
+
+    if args.cmd == "export-bibtex":
+        from .mcp_server import export_bibtex
+
+        rep = export_bibtex(
+            args.query,
+            db_path=args.db,
+            passages_db_path=args.passages_db,
+            top_k_papers=args.top_k,
+            fmt=args.format,
+        )
+        if args.out:
+            Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+            content = rep["csl_json"] if args.format == "csl" else rep["bibtex"]
+            Path(args.out).write_text(content, encoding="utf-8")
+        print(json.dumps(rep, indent=2))
+        return 0
+
+    if args.cmd == "topic-briefs":
+        from .topic_briefs import generate_topic_briefs
+
+        rep = generate_topic_briefs(
+            args.queries,
+            db_path=args.db,
+            passages_db_path=args.passages_db,
+            vector_db_path=args.vectors_db,
+            top_k_papers=args.top_k,
+            out_dir=args.out_dir,
+        )
+        print(json.dumps(rep, indent=2))
+        return 0
+
+    if args.cmd == "coverage-alerts":
+        from .coverage_alerts import check_corpus_coverage_alerts
+
+        rep = check_corpus_coverage_alerts(
+            args.topics,
+            db_path=args.db,
+            min_papers=args.min_papers,
+            recent_cutoff_year=args.since,
+        )
+        print(json.dumps(rep, indent=2))
+        return 0
+
+    if args.cmd == "replication-search":
+        from .mcp_server import search_replications
+
+        rep = search_replications(args.query, db_path=args.ledger_db, limit=args.limit)
+        print(json.dumps(rep, indent=2))
+        return 0
+
+    if args.cmd == "replication-summary":
+        from .mcp_server import replication_summary
+
+        rep = replication_summary(db_path=args.ledger_db)
         print(json.dumps(rep, indent=2))
         return 0
 
