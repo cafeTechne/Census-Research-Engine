@@ -22,9 +22,6 @@
   <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.209.1-06b6d4.svg" alt="Release v0.209.1"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-blue.svg" alt="License: AGPL v3"></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+"></a>
-  <a href="#mcp-server"><img src="https://img.shields.io/badge/MCP%20tools-85%20Layer%20A%20%7C%2031%20Layer%20B-16a34a.svg" alt="MCP Tools: 85 Layer A | 31 Layer B"></a>
-  <a href="census/screen_catalog.py"><img src="https://img.shields.io/badge/pro--social%20screens-51%2B-0d9488.svg" alt="51+ Pro-Social Screens"></a>
-  <a href="docs/audits/replication_calibration_synthesis.md"><img src="https://img.shields.io/badge/calibrated%20studies-14%20(26%20exps)-f59e0b.svg" alt="14 Calibrated Studies"></a>
   <a href="#plain-english-glossary"><img src="https://img.shields.io/badge/HTML%20maps-WCAG%20%2F%20Zero--CDN-7c3aed.svg" alt="WCAG / Zero-CDN HTML Maps"></a>
 </p>
 

@@ -22,7 +22,6 @@
   <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.209.1-06b6d4.svg" alt="Release v0.209.1"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-blue.svg" alt="License: AGPL v3"></a>
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+"></a>
-  <a href="../../README.md#mcp-server"><img src="https://img.shields.io/badge/MCP%20tools-85%20Layer%20A%20%7C%2031%20Layer%20B-16a34a.svg" alt="MCP Tools"></a>
 </p>
 
 ![Census Research Engine v0.209 系統架構圖](../../docs/assets/census_research_engine_architecture.png)

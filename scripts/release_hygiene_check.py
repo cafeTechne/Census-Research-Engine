@@ -49,8 +49,10 @@ def check_all() -> dict:
     for r in (*range(103, 120), 121, 122, 123, 124, *range(126, 213)):
         if not (ROOT / f"docs/audits/round{r}_compatibility.md").exists():
             errors.append(f"missing docs/audits/round{r}_compatibility.md")
-    if not (ROOT / "PLAN_ROUND_125.md").exists():
-        errors.append("missing open plan PLAN_ROUND_125.md (N39 ACS 2021-2025 refresh)")
+    # 4a. Zero lingering PLAN_ROUND_*.md scratch/planning files at release time
+    lingering_plans = sorted(p.name for p in ROOT.glob("PLAN_ROUND_*.md"))
+    if lingering_plans:
+        errors.append(f"lingering PLAN_ROUND_*.md files must be removed before commit/push: {lingering_plans}")
 
     # 4d. Recipe registry parity: every key in census.recipes.RECIPES has docs/recipes/<name>.md
     from census import recipes as _recipes
