@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://doi.org/10.5281/zenodo.23925301"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.23925301.svg" alt="DOI"></a>
-  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.209.1-06b6d4.svg" alt="Release v0.209.1"></a>
+  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.210.0-06b6d4.svg" alt="Release v0.210.0"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-blue.svg" alt="License: AGPL v3"></a>
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+"></a>
 </p>
@@ -27,7 +27,7 @@
 <p align=\"center\">
   <picture>
     <source media=\"(min-width: 768px)\" srcset=\"../../docs/assets/census_research_engine_architecture.png\">
-    <img src=\"../../docs/assets/census_research_engine_architecture_vertical.png\" alt=\"Architecture de Census Research Engine v0.209\">
+    <img src=\"../../docs/assets/census_research_engine_architecture_vertical.png\" alt=\"Architecture de Census Research Engine v0.210\">
   </picture>
 </p>
 
@@ -37,7 +37,7 @@
 
 **Census Research Engine** est une boîte à outils de recherche pour les données du recensement américain (US Census) : elle extrait des indicateurs comparables dans l'espace et le temps, quantifie rigoureusement l'incertitude statistique et produit des tableaux, des cartes accessibles et des lots de résultats reproductibles.
 
-Le moteur combine les estimations zonales de l'**ACS**, les microdonnées **PUMS**, le recensement de 2020 et des données de santé publique (CDC WONDER, PLACES, County Health Rankings, BEA RPP). La version **`v0.209.1`** offre :
+Le moteur combine les estimations zonales de l'**ACS**, les microdonnées **PUMS**, le recensement de 2020 et des données de santé publique (CDC WONDER, PLACES, County Health Rankings, BEA RPP). La version **`v0.210.0`** offre :
 
 - **85 outils MCP Couche A** (inférence statistique validée par simulation, extraction, modèles spatiaux) + **31 outils MCP Couche B** strictement isolés (recherche documentaire RAG hybride et registre de réplication).
 - **28 méthodes de manifeste pré-enregistrées** et **40 contrats de routage d'agents** testés hors ligne.

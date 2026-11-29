@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from .epmc_client import EuropePMCClient, merge_and_deduplicate
+from .extra_clients import ArxivClient, CrossrefClient, PubMedClient
 from .local_index import LocalLiteratureIndex, resolve_index_path
 from .s2_client import OpenAlexClient
 
@@ -96,7 +97,12 @@ def load_miner_status(
 
 
 class CorpusMiner:
-    """Polite, resumable, multi-page background harvester for OpenAlex + Europe PMC -> SQLite FTS5."""
+    """Polite, resumable, multi-source background harvester -> SQLite FTS5.
+
+    Pulls from OpenAlex, Europe PMC, Crossref, NCBI PubMed/PMC, and arXiv with
+    per-source fault isolation (an HTTP 429/503 on one provider never blocks
+    the others), automatic full-text XML harvesting, and vector sync.
+    """
 
     def __init__(
         self,
@@ -111,8 +117,14 @@ class CorpusMiner:
         cycle_sleep_seconds: float = 1800.0,
         openalex_client: Optional[OpenAlexClient] = None,
         epmc_client: Optional[EuropePMCClient] = None,
+        crossref_client: Optional[CrossrefClient] = None,
+        pubmed_client: Optional[PubMedClient] = None,
+        arxiv_client: Optional[ArxivClient] = None,
+        enable_extra_sources: Optional[bool] = None,
         sleep_fn: Callable[[float], None] = time.sleep,
         auto_sync_vectors: bool = True,
+        auto_harvest_fulltext: Optional[bool] = None,
+        fulltext_batch_limit: int = 25,
     ) -> None:
         self.db_path = resolve_index_path(db_path)
         self.state_path = resolve_state_path(self.db_path, state_path)
@@ -123,10 +135,17 @@ class CorpusMiner:
         self.delay_seconds = float(delay_seconds)
         self.cycle_sleep_seconds = float(cycle_sleep_seconds)
         self.index = LocalLiteratureIndex(self.db_path)
+        injected_primary = openalex_client is not None or epmc_client is not None
         self.oa = openalex_client or OpenAlexClient(cache_dir=self.cache_dir)
         self.epmc = epmc_client or EuropePMCClient(cache_dir=self.cache_dir)
+        use_extra = (not injected_primary) if enable_extra_sources is None else bool(enable_extra_sources)
+        self.crossref = crossref_client or (CrossrefClient(cache_dir=self.cache_dir) if use_extra else None)
+        self.pubmed = pubmed_client or (PubMedClient(cache_dir=self.cache_dir) if use_extra else None)
+        self.arxiv = arxiv_client or (ArxivClient(cache_dir=self.cache_dir) if use_extra else None)
         self._sleep = sleep_fn
         self.auto_sync_vectors = bool(auto_sync_vectors)
+        self.auto_harvest_fulltext = (not injected_primary) if auto_harvest_fulltext is None else bool(auto_harvest_fulltext)
+        self.fulltext_batch_limit = int(fulltext_batch_limit)
         self._stop_requested = False
 
     def _load_state(self) -> Dict[str, Any]:
@@ -139,6 +158,7 @@ class CorpusMiner:
             "cycles_completed": 0,
             "total_ingested_records": 0,
             "topic_pages": {},
+            "source_counts": {},
             "errors_count": 0,
             "last_run_utc": None,
             "last_topic_id": None,
@@ -148,15 +168,58 @@ class CorpusMiner:
         self.state_path.parent.mkdir(parents=True, exist_ok=True)
         self.state_path.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
-    def mine_topic_step(self, topic: Dict[str, str], state: Dict[str, Any]) -> int:
+    def mine_topic_step(
+        self,
+        topic: Dict[str, str],
+        state: Dict[str, Any],
+        *,
+        log_stream=None,
+    ) -> int:
         tid = topic["id"]
         page = int(state["topic_pages"].get(tid, 1))
         if page > self.max_pages_per_topic:
             page = 1  # wrap around to refresh newest literature on subsequent cycles
 
-        oa_papers = self.oa.search_papers(topic["query"], limit=self.limit_per_query, page=page)
-        ep_papers = self.epmc.search_papers(topic["query"], limit=self.limit_per_query) if page == 1 else []
-        merged = merge_and_deduplicate(oa_papers, ep_papers)
+        source_calls: List[tuple[str, Callable[[], List[Dict[str, Any]]]]] = [
+            ("openalex", lambda: self.oa.search_papers(topic["query"], limit=self.limit_per_query, page=page)),
+            ("epmc", lambda: self.epmc.search_papers(topic["query"], limit=self.limit_per_query, page=page)),
+        ]
+        if self.crossref is not None:
+            source_calls.append(
+                ("crossref", lambda: self.crossref.search_papers(topic["query"], limit=min(self.limit_per_query, 20), page=page))
+            )
+        if self.pubmed is not None:
+            source_calls.append(
+                ("pubmed", lambda: self.pubmed.search_papers(topic["query"], limit=min(self.limit_per_query, 20), page=page))
+            )
+        if self.arxiv is not None and page <= 3:
+            source_calls.append(
+                ("arxiv", lambda: self.arxiv.search_papers(topic["query"], limit=min(self.limit_per_query, 15), page=page))
+            )
+
+        collected: List[List[Dict[str, Any]]] = []
+        src_counts = state.setdefault("source_counts", {})
+        any_succeeded = False
+        last_exc: Optional[Exception] = None
+
+        for src_name, fn in source_calls:
+            try:
+                papers = fn()
+                any_succeeded = True
+                if papers:
+                    collected.append(papers)
+                    src_counts[src_name] = int(src_counts.get(src_name, 0)) + len(papers)
+            except Exception as exc:
+                last_exc = exc
+                state["errors_count"] = int(state.get("errors_count", 0)) + 1
+                state["last_error"] = f"{tid}/{src_name}: {type(exc).__name__}: {exc}"
+                if log_stream is not None:
+                    print(f"[WARN] {state['last_error']}", file=log_stream, flush=True)
+
+        if not any_succeeded and last_exc is not None:
+            raise last_exc
+
+        merged = merge_and_deduplicate(*collected) if collected else []
         added = self.index.ingest_papers(merged, source=f"miner:{topic['domain']}:p{page}")
 
         state["topic_pages"][tid] = page + 1
@@ -175,7 +238,7 @@ class CorpusMiner:
             if self._stop_requested:
                 break
             try:
-                added = self.mine_topic_step(topic, state)
+                added = self.mine_topic_step(topic, state, log_stream=log_stream)
                 cycle_added += added
                 if log_stream is not None:
                     print(
@@ -197,6 +260,20 @@ class CorpusMiner:
 
         state["cycles_completed"] = int(state.get("cycles_completed", 0)) + 1
         state["last_run_utc"] = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
+        fulltext_harvested = 0
+        if self.auto_harvest_fulltext and not self._stop_requested:
+            try:
+                from .fulltext_harvester import harvest_open_access_fulltext
+
+                ft_rep = harvest_open_access_fulltext(
+                    db_path=self.db_path,
+                    limit=self.fulltext_batch_limit,
+                    delay_seconds=min(self.delay_seconds, 1.5),
+                )
+                fulltext_harvested = int(ft_rep.get("passages_indexed", 0))
+                state["last_fulltext_passages"] = int((ft_rep.get("passage_stats") or {}).get("passage_count", 0))
+            except Exception as exc:
+                state["last_fulltext_error"] = f"{type(exc).__name__}: {exc}"
         vectors_synced = 0
         if self.auto_sync_vectors:
             try:
@@ -213,7 +290,9 @@ class CorpusMiner:
             "topics_processed": len(self.topics),
             "cycle_added": cycle_added,
             "topic_errors": topic_errors,
+            "fulltext_passages_added": fulltext_harvested,
             "vectors_synced": vectors_synced,
+            "source_counts": state.get("source_counts", {}),
             "stats": self.index.stats(),
             "state_path": str(self.state_path),
             "cycles_completed": state["cycles_completed"],

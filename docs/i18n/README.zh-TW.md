@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://doi.org/10.5281/zenodo.23925301"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.23925301.svg" alt="DOI"></a>
-  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.209.1-06b6d4.svg" alt="Release v0.209.1"></a>
+  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.210.0-06b6d4.svg" alt="Release v0.210.0"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-blue.svg" alt="License: AGPL v3"></a>
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+"></a>
 </p>
@@ -27,7 +27,7 @@
 <p align=\"center\">
   <picture>
     <source media=\"(min-width: 768px)\" srcset=\"../../docs/assets/census_research_engine_architecture.png\">
-    <img src=\"../../docs/assets/census_research_engine_architecture_vertical.png\" alt=\"Census Research Engine v0.209 系統架構圖\">
+    <img src=\"../../docs/assets/census_research_engine_architecture_vertical.png\" alt=\"Census Research Engine v0.210 系統架構圖\">
   </picture>
 </p>
 
@@ -37,7 +37,7 @@
 
 **Census Research Engine** 是專為美國人口普查與公共衛生資料設計的研究工具組：可跨地區與跨年份擷取可比較指標、量化統計不確定性，並輸出可供發表之表格、無障礙地圖與可重現研究封裝包。
 
-系統結合 **ACS** 區域估計、**PUMS** 微觀樣本、2020 年人口普查計數與外部公衛資料（CDC WONDER、PLACES、County Health Rankings、BEA RPP）。最新 **`v0.209.1`** 版本包含：
+系統結合 **ACS** 區域估計、**PUMS** 微觀樣本、2020 年人口普查計數與外部公衛資料（CDC WONDER、PLACES、County Health Rankings、BEA RPP）。最新 **`v0.210.0`** 版本包含：
 
 - **85 個 Layer A MCP 工具**（經模擬驗證之統計推論、資料擷取與空間模型）+ **31 個嚴格隔離之 Layer B MCP 工具**（混合文獻 RAG 檢索與實證重現帳本）。
 - **28 種預先註冊清單方法**與 **40 項離線測試代理路由契約**。

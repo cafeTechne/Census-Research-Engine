@@ -54,6 +54,12 @@ def check_all() -> dict:
     if lingering_plans:
         errors.append(f"lingering PLAN_ROUND_*.md files must be removed before commit/push: {lingering_plans}")
 
+    # 4e. Architecture infographic SVG/PNG parity
+    diag_proc = subprocess.run([sys.executable, str(ROOT / "scripts/sync_architecture_diagram.py"), "--check"],
+                               capture_output=True, text=True)
+    if diag_proc.returncode != 0:
+        errors.append(f"sync_architecture_diagram.py --check failed: {diag_proc.stdout} {diag_proc.stderr}")
+
     # 4d. Recipe registry parity: every key in census.recipes.RECIPES has docs/recipes/<name>.md
     from census import recipes as _recipes
     for rname in sorted(_recipes.RECIPES):

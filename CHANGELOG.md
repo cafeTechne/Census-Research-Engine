@@ -5,6 +5,12 @@ each tagged release (`v<version>`) is archived on Zenodo with its own DOI (see
 [Releasing](#releasing)). Plans and acceptance criteria for each round are in
 `PLAN_ROUND_<n>.md`.
 
+## 0.210.0: 5-source resilient Layer B miner, 16-study calibration, flagship showcase & CI
+
+- **Multi-Source Layer B Corpus Miner (`layer_b_openscholar/`):** Added disk-cached, backoff-hardened clients for Crossref, NCBI PubMed/PMC, and arXiv (`extra_clients.py`), upgraded Europe PMC multi-page OA rotation (`epmc_client.py`), and added per-source fault isolation + end-of-cycle full-text XML harvesting and vector sync in `corpus_miner.py` (`test_layer_b_extra_sources.py`).
+- **Empirical Calibration & Flagship Showcase:** Added `REP-15` (Dwyer-Lindgren et al. 2017 county life expectancy $R^2$ & P1–P99 gap across `3,068` counties) and `REP-16` (Arias et al. 2018 USALEEP across `65,662` US census tracts, exact SD `4.00` yrs, `1.103x` county SD) — bringing the ledger to **16 calibrated studies / 23 replications / 28 sensitivity checks** (`docs/audits/replication_calibration_synthesis.md`) — plus a nationwide 50-state + DC multi-domain showcase (`docs/audits/flagship_nationwide_showcase.md`).
+- **Automated Diagram Sync & CI:** Added `scripts/sync_architecture_diagram.py` (`--update`/`--check`) syncing live version, tool, paper/passage, and benchmark counts into both desktop & mobile-first SVGs/PNGs, wired it plus a zero-`PLAN_ROUND_*.md` guard into `scripts/release_hygiene_check.py`, and added GitHub Actions CI (`.github/workflows/ci.yml`).
+
 ## 0.209.1: README hover-tooltip glossary, architecture infographic & 14-language i18n
 
 - **Documentation & Accessibility (`0.209.1`):**

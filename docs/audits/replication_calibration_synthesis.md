@@ -2,7 +2,7 @@
 
 - **Window:** `2026-11-28 10:15 EST` → `2026-11-28 14:15 EST` (**16 iterations**)
 - **Searchable Calibration RAG DB:** `results/replication_calibration/replication_ledger.sqlite` (SQLite + FTS5, managed via `layer_b_openscholar/replication_ledger.py` and exposed via Layer B MCP tools `search_replications` & `replication_summary` — **31** Layer B MCP tools, strictly zero `census/` imports).
-- **Totals:** **`14/14` published studies calibrated** (`5` pre-downloaded Tier-1 PMC full texts + `7` autonomously harvested Tier-2 Europe PMC full-text XMLs + `2` ACS/PUMS benchmark studies), **`21` quantitative replications**, and **`26` disparity-diagnosis sensitivity experiments**.
+- **Totals:** **`16/16` published studies calibrated** (`5` pre-downloaded Tier-1 PMC full texts + `7` autonomously harvested Tier-2 Europe PMC full-text XMLs + `4` ACS/PUMS/CHR/USALEEP national benchmark studies), **`23` quantitative replications**, and **`28` disparity-diagnosis sensitivity experiments**.
 - **Repository State:** Uncommitted in the working tree on top of `v0.208.0` (`3d8d69d`). Zero `git commit`, `git tag`, or `git push` commands executed. Zero raw sub-national counts `1–9` emitted.
 
 ---
@@ -25,6 +25,8 @@
 | **REP-12** | Reid et al. 2009 (`PMC2801183`, 955 cit) — Heat Vulnerability | 4 PCA factors `>75%` variance | 3 county PCs **`78.59%`** | Layer A `heat_vulnerability_index` vs. Reid PCA: **`r = 0.9631`**, **`ρ = 0.9589`** | **`86.8%` top-quartile overlap** across all `3,142` US counties |
 | **REP-13** | Mack et al. 2017 (`PMC5829955`, 285 cit) — Rural-Urban Overdose | 2015 Nonmetro/Metro `1.049` | `2018–22` `0.970` (**flip!**) | `2013–17` pre-fentanyl **`1.039`** (`-0.95%`!) | **Epidemic-Wave Vintage Crossover:** Wave 3/4 urban fentanyl (`83.1%` of opioids) |
 | **REP-14** | *BMC Public Health* 2022 (`PMC8817535`) — Opioid vs. CVD SDoH | +\$10k income → Opioid `RR = 0.861` (`-15%`) | Pooled $\rho = -0.011$, `RR = 0.926` | **State FE + Age + Rural `RR = 0.897`** (`-10.3%`, $p=9.9\times 10^{-13}$) | **Between-state regional fentanyl confounding** masks within-state income protection |
+| **REP-15** | Dwyer-Lindgren et al. 2017 (`PMC5540042`) — County Life Expectancy | SES + behavioral $R^2 \approx 0.74$ | SES-only `0.5810`, +Behav **`0.6465`** | **+State FE `0.7003`** (`n=3,068` counties; P1–P99 gap **`17.44` yrs**) | COVID/fentanyl shocks + missing county hypertension/exercise covariates vs. IHME 1980–2014 |
+| **REP-16** | Arias et al. 2018 (`USALEEP`, NCHS) — Tract Life Expectancy | Mean `78.7` yrs, SD `~4.0` yrs | **`78.30` yrs**, exact SD **`4.00` yrs** | `n=65,662` tracts; P1–P99 **`19.20` yrs** (**`1.103×`** county SD) | **MAUP / Ecologic Variance Compression:** county averages compress neighborhood inequality |
 
 ---
 

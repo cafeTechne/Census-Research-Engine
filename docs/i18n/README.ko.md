@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://doi.org/10.5281/zenodo.23925301"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.23925301.svg" alt="DOI"></a>
-  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.209.1-06b6d4.svg" alt="Release v0.209.1"></a>
+  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.210.0-06b6d4.svg" alt="Release v0.210.0"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-blue.svg" alt="License: AGPL v3"></a>
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+"></a>
 </p>
@@ -27,7 +27,7 @@
 <p align=\"center\">
   <picture>
     <source media=\"(min-width: 768px)\" srcset=\"../../docs/assets/census_research_engine_architecture.png\">
-    <img src=\"../../docs/assets/census_research_engine_architecture_vertical.png\" alt=\"Census Research Engine v0.209 아키텍처\">
+    <img src=\"../../docs/assets/census_research_engine_architecture_vertical.png\" alt=\"Census Research Engine v0.210 아키텍처\">
   </picture>
 </p>
 
@@ -37,7 +37,7 @@
 
 **Census Research Engine**은 미국 인구조사(US Census) 및 공중보건 데이터를 위한 연구용 분석 엔진입니다. 지역과 연도 간 비교 가능한 지표를 추출하고 통계적 불확실성을 정량화하며, 표·접근성 지도·재현 가능한 연구 번들까지 한 번에 생성합니다.
 
-**`v0.209.1`** 주요 기능:
+**`v0.210.0`** 주요 기능:
 - **Layer A MCP 도구 85개**(시뮬레이션 검증 통계 추론·추출·공간 모델) + **완전 격리된 Layer B MCP 도구 31개**(하이브리드 문헌 RAG 및 재현성 원장).
 - **28개 사전등록 매니페스트 방법론** 및 오프라인 검증된 **40개 에이전트 라우팅 계약**.
 - **51+개 공익 소지역 진단 스크린**(`census/screen_catalog.py`): 보건, 불평등(Erreygers·Gini·Atkinson·FGT·Theil), 환경정의(폭염·PM2.5·납·SVI), 의료 접근성(2SFCA), 광대역 인터넷, 주거.

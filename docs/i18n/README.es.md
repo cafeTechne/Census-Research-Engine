@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://doi.org/10.5281/zenodo.23925301"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.23925301.svg" alt="DOI"></a>
-  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.209.1-06b6d4.svg" alt="Release v0.209.1"></a>
+  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.210.0-06b6d4.svg" alt="Release v0.210.0"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-blue.svg" alt="License: AGPL v3"></a>
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+"></a>
 </p>
@@ -27,7 +27,7 @@
 <p align=\"center\">
   <picture>
     <source media=\"(min-width: 768px)\" srcset=\"../../docs/assets/census_research_engine_architecture.png\">
-    <img src=\"../../docs/assets/census_research_engine_architecture_vertical.png\" alt=\"Arquitectura de Census Research Engine v0.209\">
+    <img src=\"../../docs/assets/census_research_engine_architecture_vertical.png\" alt=\"Arquitectura de Census Research Engine v0.210\">
   </picture>
 </p>
 
@@ -37,7 +37,7 @@
 
 Un conjunto de herramientas de investigación para datos del Censo de EE. UU.: extrae indicadores comparables entre lugares y años, cuantifica la incertidumbre estadística y lleva un análisis completo hasta tablas, mapas accesibles y paquetes de resultados reproducibles.
 
-El motor combina estimaciones de área de la **ACS** (*American Community Survey*), microdatos **PUMS**, conteos del Censo 2020 y resultados externos de salud pública (CDC WONDER, PLACES, County Health Rankings, BEA RPP). En la versión **`v0.209.1`** incluye:
+El motor combina estimaciones de área de la **ACS** (*American Community Survey*), microdatos **PUMS**, conteos del Censo 2020 y resultados externos de salud pública (CDC WONDER, PLACES, County Health Rankings, BEA RPP). En la versión **`v0.210.0`** incluye:
 
 - **85 herramientas MCP de Capa A** (estadística validada, extracción, inferencia causal, mapeo espacial y diagnósticos) + **31 herramientas MCP de Capa B** (literatura científica híbrida RAG y libro de replicación, estrictamente aisladas de `census/`).
 - **28 métodos de manifiesto pre-registrados** y **40 contratos de enrutamiento de agentes** probados sin conexión.
