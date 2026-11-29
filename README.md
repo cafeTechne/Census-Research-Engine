@@ -25,7 +25,15 @@
   <a href="#plain-english-glossary"><img src="https://img.shields.io/badge/HTML%20maps-WCAG%20%2F%20Zero--CDN-7c3aed.svg" alt="WCAG / Zero-CDN HTML Maps"></a>
 </p>
 
-![Census Research Engine v0.209 Architecture: end-to-end flow from official US Census/health datastores and Layer B hybrid literature RAG through the human pre-registration gate, Layer A validated statistical engine (85 MCP tools, 51+ pro-social screens), and iterative empirical calibration ledger to a SHA-256 sealed output bundle.](docs/assets/census_research_engine_architecture.png)
+<p align="center">
+  <picture>
+    <source media="(min-width: 768px)" srcset="docs/assets/census_research_engine_architecture.png">
+    <img src="docs/assets/census_research_engine_architecture_vertical.png" alt="Census Research Engine v0.209 Architecture: end-to-end flow from official US Census/health datastores and Layer B hybrid literature RAG through the human pre-registration gate, Layer A validated statistical engine (85 MCP tools, 51+ pro-social screens), and iterative empirical calibration ledger to a SHA-256 sealed output bundle.">
+  </picture>
+</p>
+<p align="center">
+  <sub>Architecture diagram: <a href="docs/assets/census_research_engine_architecture.png">Desktop horizontal</a> · <a href="docs/assets/census_research_engine_architecture_vertical.png">Mobile vertical</a></sub>
+</p>
 
 A research toolkit for US Census data: extract comparable measures across places and years, quantify uncertainty, and carry an analysis through to tables, maps and reproducible study outputs. The engine combines [ACS](#plain-english-glossary "American Community Survey: ongoing US Census Bureau survey of income, poverty, housing, broadband, disability, and demographics") area estimates, [PUMS](#plain-english-glossary "Public Use Microdata Sample: anonymized individual- and household-level ACS survey records rather than county or tract averages") microdata, 2020 Census counts and selected external health outcomes. It offers **85 MCP tools** (plus **31 isolated Layer B literature & calibration [MCP](#plain-english-glossary "Model Context Protocol: standardized tool interface letting AI assistants and IDEs call engine functions with validated schemas") tools**), **28 pre-registered manifest methods**, **40 offline-tested agent routing contracts**, **51+ pro-social small-area screens**, a Python library and a command-line interface.
 

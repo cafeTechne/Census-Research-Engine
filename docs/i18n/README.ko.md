@@ -24,7 +24,12 @@
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+"></a>
 </p>
 
-![Census Research Engine v0.209 아키텍처](../../docs/assets/census_research_engine_architecture.png)
+<p align=\"center\">
+  <picture>
+    <source media=\"(min-width: 768px)\" srcset=\"../../docs/assets/census_research_engine_architecture.png\">
+    <img src=\"../../docs/assets/census_research_engine_architecture_vertical.png\" alt=\"Census Research Engine v0.209 아키텍처\">
+  </picture>
+</p>
 
 > 이 문서는 한국어 요약 안내서입니다. 전체 기술 문서, 용어 툴팁 사전 및 모든 도구 레퍼런스는 영문 [README.md](../../README.md)를 참고하세요.
 

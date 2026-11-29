@@ -24,7 +24,12 @@
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+"></a>
 </p>
 
-![Census Research Engine v0.209 系統架構圖](../../docs/assets/census_research_engine_architecture.png)
+<p align=\"center\">
+  <picture>
+    <source media=\"(min-width: 768px)\" srcset=\"../../docs/assets/census_research_engine_architecture.png\">
+    <img src=\"../../docs/assets/census_research_engine_architecture_vertical.png\" alt=\"Census Research Engine v0.209 系統架構圖\">
+  </picture>
+</p>
 
 > 本頁為繁體中文概覽。完整技術文件、術語懸停提示詞表與全部工具說明請參閱英文版 [README.md](../../README.md)。
 

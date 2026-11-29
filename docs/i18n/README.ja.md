@@ -24,7 +24,12 @@
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+"></a>
 </p>
 
-![Census Research Engine v0.209 アーキテクチャ](../../docs/assets/census_research_engine_architecture.png)
+<p align=\"center\">
+  <picture>
+    <source media=\"(min-width: 768px)\" srcset=\"../../docs/assets/census_research_engine_architecture.png\">
+    <img src=\"../../docs/assets/census_research_engine_architecture_vertical.png\" alt=\"Census Research Engine v0.209 アーキテクチャ\">
+  </picture>
+</p>
 
 > 本ページは日本語の概要ガイドです。詳細な技術仕様、ツール一覧、ホバー用語解説付きフルドキュメントは英語版 [README.md](../../README.md) をご覧ください。
 

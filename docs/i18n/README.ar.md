@@ -26,7 +26,12 @@
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+"></a>
 </p>
 
-![معمارية Census Research Engine v0.209](../../docs/assets/census_research_engine_architecture.png)
+<p align=\"center\">
+  <picture>
+    <source media=\"(min-width: 768px)\" srcset=\"../../docs/assets/census_research_engine_architecture.png\">
+    <img src=\"../../docs/assets/census_research_engine_architecture_vertical.png\" alt=\"معمارية Census Research Engine v0.209\">
+  </picture>
+</p>
 
 > تقدم هذه الصفحة ملخصاً باللغة العربية. للاطلاع على التوثيق التقني الكامل والمعجم التفاعلي وقائمة الأدوات الكاملة، يرجى الرجوع إلى [README.md (English)](../../README.md).
 

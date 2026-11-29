@@ -24,7 +24,12 @@
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+"></a>
 </p>
 
-![Архітектура Census Research Engine v0.209](../../docs/assets/census_research_engine_architecture.png)
+<p align=\"center\">
+  <picture>
+    <source media=\"(min-width: 768px)\" srcset=\"../../docs/assets/census_research_engine_architecture.png\">
+    <img src=\"../../docs/assets/census_research_engine_architecture_vertical.png\" alt=\"Архітектура Census Research Engine v0.209\">
+  </picture>
+</p>
 
 > Ця сторінка містить стислий огляд українською мовою. Повна технічна документація, інтерактивний глосарій і довідник усіх інструментів доступні в [README.md (English)](../../README.md).
 

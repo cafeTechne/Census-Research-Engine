@@ -24,7 +24,12 @@
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+"></a>
 </p>
 
-![Kiến trúc Census Research Engine v0.209](../../docs/assets/census_research_engine_architecture.png)
+<p align=\"center\">
+  <picture>
+    <source media=\"(min-width: 768px)\" srcset=\"../../docs/assets/census_research_engine_architecture.png\">
+    <img src=\"../../docs/assets/census_research_engine_architecture_vertical.png\" alt=\"Kiến trúc Census Research Engine v0.209\">
+  </picture>
+</p>
 
 > Đây là bản tóm tắt bằng tiếng Việt. Tài liệu kỹ thuật đầy đủ, bảng thuật ngữ tương tác và danh mục công cụ chi tiết nằm tại [README.md (English)](../../README.md).
 

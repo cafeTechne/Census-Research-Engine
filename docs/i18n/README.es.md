@@ -24,7 +24,12 @@
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+"></a>
 </p>
 
-![Arquitectura de Census Research Engine v0.209](../../docs/assets/census_research_engine_architecture.png)
+<p align=\"center\">
+  <picture>
+    <source media=\"(min-width: 768px)\" srcset=\"../../docs/assets/census_research_engine_architecture.png\">
+    <img src=\"../../docs/assets/census_research_engine_architecture_vertical.png\" alt=\"Arquitectura de Census Research Engine v0.209\">
+  </picture>
+</p>
 
 > Esta página ofrece una guía concisa en español. La referencia técnica completa, el glosario completo con descripciones emergentes y toda la documentación de herramientas se encuentran en [README.md (English)](../../README.md).
 
