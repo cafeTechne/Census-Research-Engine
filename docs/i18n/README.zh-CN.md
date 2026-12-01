@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://doi.org/10.5281/zenodo.23925301"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.23925301.svg" alt="DOI"></a>
-  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.210.0-06b6d4.svg" alt="Release v0.210.0"></a>
+  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.210.1-06b6d4.svg" alt="Release v0.210.1"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-blue.svg" alt="License: AGPL v3"></a>
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+"></a>
 </p>
@@ -37,7 +37,7 @@
 
 **Census Research Engine** 是面向美国人口普查与公共卫生数据的科研级分析引擎：支持跨地区与跨年份的可比指标提取、严格的统计不确定性量化，并一键生成出版级表格、无障碍地图与可复现结果包。
 
-系统整合了 **ACS**（美国社区调查）区域估计、**PUMS** 微观样本、2020 年人口普查数据及外部公共卫生数据（CDC WONDER、PLACES、County Health Rankings、BEA RPP）。当前 **`v0.210.0`** 版本包含：
+系统整合了 **ACS**（美国社区调查）区域估计、**PUMS** 微观样本、2020 年人口普查数据及外部公共卫生数据（CDC WONDER、PLACES、County Health Rankings、BEA RPP）。当前 **`v0.210.1`** 版本包含：
 
 - **85 个 Layer A MCP 工具**（经模拟验证的统计推断、数据提取、空间建模与诊断）+ **31 个完全隔离的 Layer B MCP 工具**（文献混合 RAG 检索与实证复现账本，与 `census/` 零耦合）。
 - **28 个预注册清单方法**与 **40 个离线测试的智能体路由契约**。

@@ -5,6 +5,14 @@ each tagged release (`v<version>`) is archived on Zenodo with its own DOI (see
 [Releasing](#releasing)). Plans and acceptance criteria for each round are in
 `PLAN_ROUND_<n>.md`.
 
+## 0.210.1: Full 51-screen Layer A stress test (6 bugs fixed), 26-study Replication Registry & 22k passages
+
+- **Layer A Bug Fixes Caught via Nationwide Stress-Testing (`tests/test_stress_zero_se_and_ct_guards.py`):**
+  - Eliminated eager zero-SE `RuntimeWarning: divide by zero` across `census/ej_screen.py`, `census/equity_diagnostics.py`, `census/insurance_gap.py`, and `census/food_access_gap.py`.
+  - Fixed reference-stratum IEEE `-0.0` in `census/excess_mortality.py` and dynamic exposure unit labeling in `census/public_health_audit.py`.
+- **Empirical Replication & Calibration Registry (`26` Studies · `33` Replications · `38` Checks):** Added `REP-17`–`REP-26` (Pickett & Wilkinson 2015, Braveman et al. 2010, Singh & Siahpush 2014, Pollack et al. 2010, Case & Deaton 2015, Flanagan et al. 2011, Ely & Driscoll 2023, Aten/BEA RPP 2017, Streeter/HRSA 2020, Sommers et al. 2017) plus auto-generated `docs/audits/replications_registry.md` (`scripts/export_replication_registry.py`) linked from `README.md`.
+- **Corpus & Infographics Sync:** Deduplicated SSD corpus (`21,972` unique papers, `22,086` full-text passages across `190` PMC articles) and synced both desktop & mobile architecture SVGs/PNGs.
+
 ## 0.210.0: 5-source resilient Layer B miner, 16-study calibration, flagship showcase & CI
 
 - **Multi-Source Layer B Corpus Miner (`layer_b_openscholar/`):** Added disk-cached, backoff-hardened clients for Crossref, NCBI PubMed/PMC, and arXiv (`extra_clients.py`), upgraded Europe PMC multi-page OA rotation (`epmc_client.py`), and added per-source fault isolation + end-of-cycle full-text XML harvesting and vector sync in `corpus_miner.py` (`test_layer_b_extra_sources.py`).

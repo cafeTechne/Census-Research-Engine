@@ -21,7 +21,7 @@
 
 <p align="center" dir="ltr">
   <a href="https://doi.org/10.5281/zenodo.23925301"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.23925301.svg" alt="DOI"></a>
-  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.210.0-06b6d4.svg" alt="Release v0.210.0"></a>
+  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.210.1-06b6d4.svg" alt="Release v0.210.1"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-blue.svg" alt="License: AGPL v3"></a>
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+"></a>
 </p>
@@ -39,7 +39,7 @@
 
 **Census Research Engine** هو حزمة بحثية لبيانات التعداد الأمريكي والصحة العامة: يستخرج مؤشرات قابلة للمقارنة عبر الأماكن والسنوات، ويقيس عدم اليقين الإحصائي بدقة، وينتج جداول وخرائط ميسّرة وحزم نتائج قابلة لإعادة الإنتاج.
 
-يتضمن الإصدار **`v0.210.0`**:
+يتضمن الإصدار **`v0.210.1`**:
 - **85 أداة MCP في الطبقة A** (استدلال إحصائي مُختبر بالمحاكاة، استخراج، ونماذج مكانية) + **31 أداة MCP في الطبقة B** معزولة تماماً (بحث هجين في الأدبيات RAG وسجل تكرار تجريبي).
 - **28 منهجية مسجلة مسبقاً** و**40 عقد توجيه للوكلاء** مختبرة دون اتصال.
 - **51+ أداة فحص مجتمعي للمناطق الصغيرة** (`census/screen_catalog.py`): الصحة العامة، عدم المساواة (Erreygers، Gini، Atkinson، FGT، Theil)، العدالة البيئية (الحرارة، PM2.5، الرصاص، SVI)، الوصول للرعاية الصحية (2SFCA)، الإنترنت السريع والإسكان.

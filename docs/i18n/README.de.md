@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://doi.org/10.5281/zenodo.23925301"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.23925301.svg" alt="DOI"></a>
-  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.210.0-06b6d4.svg" alt="Release v0.210.0"></a>
+  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.210.1-06b6d4.svg" alt="Release v0.210.1"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-blue.svg" alt="License: AGPL v3"></a>
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+"></a>
 </p>
@@ -37,7 +37,7 @@
 
 **Census Research Engine** ist ein Forschungs-Toolkit für US-Zensus- und Public-Health-Daten: Es extrahiert räumlich und zeitlich vergleichbare Kennzahlen, quantifiziert statistische Unsicherheit und erzeugt reproduzierbare Tabellen, barrierefreie Karten und kryptografisch versiegelte Ergebnisbündel.
 
-Das System kombiniert **ACS**-Gebietsschätzungen, **PUMS**-Mikrodaten, Daten des US-Zensus 2020 sowie externe Gesundheitsdaten (CDC WONDER, PLACES, County Health Rankings, BEA RPP). Version **`v0.210.0`** bietet:
+Das System kombiniert **ACS**-Gebietsschätzungen, **PUMS**-Mikrodaten, Daten des US-Zensus 2020 sowie externe Gesundheitsdaten (CDC WONDER, PLACES, County Health Rankings, BEA RPP). Version **`v0.210.1`** bietet:
 
 - **85 Layer-A-MCP-Tools** (simulationsvalidierte Inferenz, Datenextraktion, Raummodelle) + **31 strikt isolierte Layer-B-MCP-Tools** (hybride Literatur-RAG-Suche & Replikationsregister).
 - **28 präregistrierte Manifest-Methoden** und **40 offline geprüfte Agenten-Routing-Verträge**.

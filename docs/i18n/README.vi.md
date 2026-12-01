@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://doi.org/10.5281/zenodo.23925301"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.23925301.svg" alt="DOI"></a>
-  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.210.0-06b6d4.svg" alt="Release v0.210.0"></a>
+  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.210.1-06b6d4.svg" alt="Release v0.210.1"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-blue.svg" alt="License: AGPL v3"></a>
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+"></a>
 </p>
@@ -37,7 +37,7 @@
 
 **Census Research Engine** là bộ công cụ nghiên cứu dữ liệu Điều tra Dân số Hoa Kỳ (US Census) và y tế công cộng: trích xuất chỉ số so sánh được qua nhiều địa phương và nhiều năm, lượng hóa độ bất định thống kê, và tạo bảng biểu, bản đồ dễ tiếp cận cùng gói kết quả có thể tái lập.
 
-Phiên bản **`v0.210.0`** bao gồm:
+Phiên bản **`v0.210.1`** bao gồm:
 - **85 công cụ MCP Lớp A** (suy luận thống kê đã kiểm chứng qua mô phỏng, trích xuất, mô hình không gian) + **31 công cụ MCP Lớp B** tách biệt hoàn toàn (tìm kiếm tài liệu RAG lai và sổ cái tái lập).
 - **28 phương pháp bản kê khai đăng ký trước** và **40 hợp đồng định tuyến tác tử** được kiểm thử ngoại tuyến.
 - **51+ bộ sàng lọc cộng đồng cấp khu vực nhỏ** (`census/screen_catalog.py`): y tế, bất bình đẳng (Erreygers, Gini, Atkinson, FGT, Theil), công bằng môi trường (nắng nóng, PM2.5, chì, SVI), tiếp cận y tế (2SFCA), băng thông rộng và nhà ở.

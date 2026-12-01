@@ -2,7 +2,7 @@
 
 - **Window:** `2026-11-28 10:15 EST` → `2026-11-28 14:15 EST` (**16 iterations**)
 - **Searchable Calibration RAG DB:** `results/replication_calibration/replication_ledger.sqlite` (SQLite + FTS5, managed via `layer_b_openscholar/replication_ledger.py` and exposed via Layer B MCP tools `search_replications` & `replication_summary` — **31** Layer B MCP tools, strictly zero `census/` imports).
-- **Totals:** **`16/16` published studies calibrated** (`5` pre-downloaded Tier-1 PMC full texts + `7` autonomously harvested Tier-2 Europe PMC full-text XMLs + `4` ACS/PUMS/CHR/USALEEP national benchmark studies), **`23` quantitative replications**, and **`28` disparity-diagnosis sensitivity experiments**.
+- **Totals:** **`26/26` published studies calibrated** (`5` pre-downloaded Tier-1 PMC full texts + `7` autonomously harvested Tier-2 Europe PMC full-text XMLs + `14` national ACS/PUMS/CHR/USALEEP/BEA-RPP Layer A stress-test benchmarks), **`33` quantitative replications**, and **`38` disparity-diagnosis sensitivity experiments**.
 - **Repository State:** Uncommitted in the working tree on top of `v0.208.0` (`3d8d69d`). Zero `git commit`, `git tag`, or `git push` commands executed. Zero raw sub-national counts `1–9` emitted.
 
 ---
@@ -27,6 +27,16 @@
 | **REP-14** | *BMC Public Health* 2022 (`PMC8817535`) — Opioid vs. CVD SDoH | +\$10k income → Opioid `RR = 0.861` (`-15%`) | Pooled $\rho = -0.011$, `RR = 0.926` | **State FE + Age + Rural `RR = 0.897`** (`-10.3%`, $p=9.9\times 10^{-13}$) | **Between-state regional fentanyl confounding** masks within-state income protection |
 | **REP-15** | Dwyer-Lindgren et al. 2017 (`PMC5540042`) — County Life Expectancy | SES + behavioral $R^2 \approx 0.74$ | SES-only `0.5810`, +Behav **`0.6465`** | **+State FE `0.7003`** (`n=3,068` counties; P1–P99 gap **`17.44` yrs**) | COVID/fentanyl shocks + missing county hypertension/exercise covariates vs. IHME 1980–2014 |
 | **REP-16** | Arias et al. 2018 (`USALEEP`, NCHS) — Tract Life Expectancy | Mean `78.7` yrs, SD `~4.0` yrs | **`78.30` yrs**, exact SD **`4.00` yrs** | `n=65,662` tracts; P1–P99 **`19.20` yrs** (**`1.103×`** county SD) | **MAUP / Ecologic Variance Compression:** county averages compress neighborhood inequality |
+| **REP-17** | Pickett & Wilkinson 2015 (`PMC4311440`) — Inequality & YPLL | Positive P80/P20 slope | Unweighted **`+833.4`** (`p<1e-12`) | Pop-weighted **`+208.6`** (`CI [-36, 453]`, `75%` drop!) | **Population-Weight Leverage (`eff_n=275`):** giant coastal metros dilute inequality slope |
+| **REP-18** | Braveman et al. 2010 (`PMC2866602`) — Excess Premature Deaths | SES PAF `~25–30%` | **`22.74%`** (`1.07M` deaths) | Erreygers **`-0.0651`**, Wagstaff **`-0.1112`** (`n=3,080`) | County-quartile benchmark vs. individual SES; caught & fixed `-0.0` in `excess_mortality.py` |
+| **REP-19** | Singh & Siahpush 2014 (`PMC3954979`) — Rural–Urban Life Exp. | `~2.4` yr gap (2009) | **`2.62` yrs** (`77.01` vs `74.39`) | Urban `RR=1.165` vs Rural `1.148` ($p_{\text{int}}=0.379$) | Post-2009 widening; poverty harms urban & rural counties at nearly identical rates |
+| **REP-20** | Pollack et al. 2010 (`PMC2947892`) — Housing Cost & Health | Positive after income | Raw `+0.072` ($R^2=0.0025$) | Adj **`+0.166`** / Pop-wt **`+0.312`**; State FE **`+0.074`** | **Coastal-Metro Confounding:** high-rent wealthy cities mask raw housing-health link |
+| **REP-21** | Case & Deaton 2015 (`PMC4679063`) — Deaths of Despair | Multi-outcome clustering | **`6/6` BY-FDR pairs** (`n=1,960`) | `5` full-syndemic counties (top 25% on all 4 outcomes) | Exact directional + BY-FDR replication via `census.syndemic_cooccurrence_screen` |
+| **REP-22** | Flanagan et al. 2011 — SVI & Cumulative EJ Burden | Top-quartile (`25%`) priority | **`25.01%`** (`786/3,143`; `23.9M` pop) | `765/3,059` EJ priority; fixed 2 Layer A bugs | Caught & fixed zero-SE `RuntimeWarning` (`ej_screen.py`) & exposure label (`public_health_audit.py`) |
+| **REP-23** | Ely & Driscoll 2023 (NCHS) — US Infant Mortality | `~5.6` / 1,000 live births | **`5.625`** (`+0.45%`, `n=1,172`) | EB shrinkage cuts county SD `2.12 → 1.46` | Poisson–Gamma & Beta–Binomial match NCHS national rate & stabilize rare-event spikes |
+| **REP-24** | Aten 2017 (BEA RPP) — Real Purchasing Power | `~10%` Gini drop after RPP | **`-10.95%`** (`0.1416 → 0.1261`) | `36` hidden COL squeeze counties (`13.6M` pop) | Sigma + beta convergence (`p<1e-25`) using bundled 2024 BEA RPP across `3,143` counties |
+| **REP-25** | Streeter et al. 2020 (HRSA) — Provider Shortages | `3,500:1` primary-care HPSA | **`870` counties** (`19.08M` pop) | `232` zero-PCP + `203` zero-MH counties | Quantifies `1,776` FTE primary-care deficit via `census.workforce_shortage_screen` |
+| **REP-26** | Sommers et al. 2017 (*NEJM*) — Uninsured Gaps | Persistent `>10%` pockets | Verified across `3,143` counties | Fixed 3 zero-SE `RuntimeWarning` bugs | Swept & fixed eager zero-SE division in `equity_diagnostics.py`, `insurance_gap.py`, `food_access_gap.py` |
 
 ---
 

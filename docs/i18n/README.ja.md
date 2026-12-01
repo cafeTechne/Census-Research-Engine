@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://doi.org/10.5281/zenodo.23925301"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.23925301.svg" alt="DOI"></a>
-  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.210.0-06b6d4.svg" alt="Release v0.210.0"></a>
+  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.210.1-06b6d4.svg" alt="Release v0.210.1"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-blue.svg" alt="License: AGPL v3"></a>
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+"></a>
 </p>
@@ -37,7 +37,7 @@
 
 **Census Research Engine** は米国国勢調査（US Census）および公衆衛生データ向けの研究ツールキットです。地域・年次間で比較可能な指標の抽出、厳密な統計的不確実性の定量化、表・アクセシブル地図・再現可能な結果バンドルの生成までを一貫して行います。
 
-最新バージョン **`v0.210.0`** の主な構成：
+最新バージョン **`v0.210.1`** の主な構成：
 - **Layer A MCP ツール 85 種**（シミュレーション検証済みの統計推論・抽出・空間モデリング）＋ **完全分離された Layer B MCP ツール 31 種**（ハイブリッド文献 RAG 検索および再現性台帳）。
 - **事前登録マニフェスト手法 28 種**およびオフライン検証済みの**エージェント・ルーティング契約 40 件**。
 - **社会貢献型小地域スクリーニング 51+ 種**（`census/screen_catalog.py`）：公衆衛生、格差指標（Erreygers・Gini・Atkinson・FGT・Theil）、環境正義（熱中症・PM2.5・鉛・SVI）、医療アクセス（2SFCA）、ブロードバンド、住宅。

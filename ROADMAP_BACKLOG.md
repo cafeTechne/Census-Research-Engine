@@ -175,6 +175,8 @@ unless the owner asks; implement only the lowest-numbered `PLAN_ROUND_<n>.md`.**
 | 118 | Pre-commit release hygiene audit & full-repository verification (Rounds 103–118) | N124 | done (v0.114.0) |
 | 119 | Citation integrity, modern manifest templates, E2E `run_manifest` tests & static hygiene | N125–N126 | done (v0.115.0) |
 | — | ACS 2021–2025 refresh | N39 | about 2026-12-20 |
+| — | Interactive Nationwide Showcase Map (WCAG / Zero-CDN HTML explorer) | owner, 2026-12-01 | deferred (post-hardening) |
+| — | Student & Collaborator Starter Pack (3 hands-on notebooks/tutorials) | owner, 2026-12-01 | deferred (pre-promotion, very end) |
 
 Order rationale:
 - **Rounds 98–102** (added 2026-11-23 from Cunningham's Mixtape, van Buuren's FIMD, IUSSP Tools for Demographic

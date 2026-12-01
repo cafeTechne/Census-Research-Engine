@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://doi.org/10.5281/zenodo.23925301"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.23925301.svg" alt="DOI"></a>
-  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.210.0-06b6d4.svg" alt="Release v0.210.0"></a>
+  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.210.1-06b6d4.svg" alt="Release v0.210.1"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-blue.svg" alt="License: AGPL v3"></a>
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+"></a>
 </p>
@@ -37,7 +37,7 @@
 
 **Census Research Engine** अमेरिकी जनगणना (US Census) और सार्वजनिक स्वास्थ्य डेटा के लिए एक शोध टूलकिट है: यह विभिन्न स्थानों और वर्षों के बीच तुलनात्मक संकेतक निकालता है, सांख्यिकीय अनिश्चितता मापता है, और तालिकाएँ, सुलभ मानचित्र तथा पुनरुत्पादनीय परिणाम बंडल तैयार करता है।
 
-संस्करण **`v0.210.0`** की प्रमुख विशेषताएँ:
+संस्करण **`v0.210.1`** की प्रमुख विशेषताएँ:
 - **85 Layer A MCP टूल्स** (सिमुलेशन-सत्यापित सांख्यिकी, डेटा निष्कर्षण, स्थानिक मॉडलिंग) + **31 पृथक Layer B MCP टूल्स** (हाइब्रिड साहित्य RAG खोज और प्रतिकृति खाता-बही)।
 - **28 पूर्व-पंजीकृत मैनिफेस्ट विधियाँ** और **40 ऑफ़लाइन-परीक्षित एजेंट रूटिंग अनुबंध**।
 - **51+ जनहित लघु-क्षेत्र जांच उपकरण** (`census/screen_catalog.py`): स्वास्थ्य, असमानता (Erreygers, Gini, Atkinson, FGT, Theil), पर्यावरणीय न्याय (गर्मी, PM2.5, सीसा, SVI), स्वास्थ्य सेवा पहुँच (2SFCA), ब्रॉडबैंड और आवास।

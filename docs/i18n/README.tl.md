@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://doi.org/10.5281/zenodo.23925301"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.23925301.svg" alt="DOI"></a>
-  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.210.0-06b6d4.svg" alt="Release v0.210.0"></a>
+  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.210.1-06b6d4.svg" alt="Release v0.210.1"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-blue.svg" alt="License: AGPL v3"></a>
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+"></a>
 </p>
@@ -37,7 +37,7 @@
 
 Ang **Census Research Engine** ay isang toolkit para sa pananaliksik gamit ang datos ng US Census at pampublikong kalusugan: kumukuha ng maikukumparang sukatan sa iba't ibang lugar at taon, sumusukat ng statistical uncertainty, at gumagawa ng mga talahanayan, accessible na mapa, at reproducible na resulta.
 
-Kabilang sa bersyon **`v0.210.0`**:
+Kabilang sa bersyon **`v0.210.1`**:
 - **85 Layer A MCP tools** (validated na istatistika, extraction, spatial modeling) + **31 nakahiwalay na Layer B MCP tools** (hybrid literature RAG at replication ledger).
 - **28 pre-registered manifest methods** at **40 offline-tested agent routing contracts**.
 - **51+ pro-social small-area screens** (`census/screen_catalog.py`): kalusugan, hindi pagkakapantay-pantay (Erreygers, Gini, Atkinson, FGT, Theil), hustisyang pangkalikasan (init, PM2.5, tingga, SVI), akses sa ospital/klinika (2SFCA), broadband, at pabahay.

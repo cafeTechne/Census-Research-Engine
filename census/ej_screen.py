@@ -62,8 +62,10 @@ def bivariate_ej_screen(
     cx = float(np.nanpercentile(x, 75)) if x_threshold is None else float(x_threshold)
     cy = float(np.nanpercentile(y, 75)) if y_threshold is None else float(y_threshold)
 
-    px = np.where(sx > 0, 1.0 - stats.norm.cdf((cx - x) / sx), (x > cx).astype(float))
-    py = np.where(sy > 0, 1.0 - stats.norm.cdf((cy - y) / sy), (y > cy).astype(float))
+    sx_safe = np.where(sx > 0, sx, 1.0)
+    sy_safe = np.where(sy > 0, sy, 1.0)
+    px = np.where(sx > 0, 1.0 - stats.norm.cdf((cx - x) / sx_safe), (x > cx).astype(float))
+    py = np.where(sy > 0, 1.0 - stats.norm.cdf((cy - y) / sy_safe), (y > cy).astype(float))
 
     rho = float(error_corr)
     if abs(rho) < 1e-12:

@@ -86,7 +86,8 @@ def excess_mortality_counterfactual(
         se_paf = float("nan")
 
     grp_sum["rate_per_100k"] = np.round(100_000.0 * grp_sum["deaths"] / grp_sum["population"], 3)
-    grp_sum["excess_deaths"] = np.round(grp_sum["deaths"] - grp_sum["population"] * r_ref, 2)
+    ex_raw = np.round(grp_sum["deaths"] - grp_sum["population"] * r_ref, 2)
+    grp_sum["excess_deaths"] = np.where(np.abs(ex_raw) < 1e-12, 0.0, ex_raw)
 
     return {
         "ok": True,

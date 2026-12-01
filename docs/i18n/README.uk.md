@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://doi.org/10.5281/zenodo.23925301"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.23925301.svg" alt="DOI"></a>
-  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.210.0-06b6d4.svg" alt="Release v0.210.0"></a>
+  <a href="https://github.com/cafeTechne/Census-Research-Engine/releases"><img src="https://img.shields.io/badge/release-v0.210.1-06b6d4.svg" alt="Release v0.210.1"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-blue.svg" alt="License: AGPL v3"></a>
   <a href="../../pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+"></a>
 </p>
@@ -37,7 +37,7 @@
 
 **Census Research Engine** — дослідницький набір інструментів для даних Бюро перепису населення США (US Census) і громадського здоров'я: витягує зіставні показники за територіями та роками, кількісно оцінює статистичну невизначеність і створює таблиці, доступні карти та відтворювані пакети результатів.
 
-Версія **`v0.210.0`** включає:
+Версія **`v0.210.1`** включає:
 - **85 MCP-інструментів Шару A** (перевірені симуляцією статистичні методи, вибірка даних і просторові моделі) + **31 суворо ізольований MCP-інструмент Шару B** (гібридний RAG-пошук наукової літератури та реєстр реплікацій).
 - **28 попередньо зареєстрованих методів маніфесту** та **40 офлайн-перевірених контрактів маршрутизації агентів**.
 - **51+ соціально орієнтований скринінг малих територій** (`census/screen_catalog.py`): громадське здоров'я, нерівність (Erreygers, Gini, Atkinson, FGT, Theil), екологічна справедливість (спека, PM2.5, свинець, SVI), доступність медицини (2SFCA), широкосмуговий інтернет і житло.

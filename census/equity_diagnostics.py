@@ -142,7 +142,8 @@ def equity_priority_screen(
     thr = float(np.nanpercentile(est, 75)) if threshold is None else float(threshold)
     with np.errstate(divide="ignore", invalid="ignore"):
         cv_pct = np.where(np.abs(est) > 1e-12, 100.0 * se / np.abs(est), np.inf)
-    p_above = np.where(se > 0, 1.0 - stats.norm.cdf((thr - est) / se), (est > thr).astype(float))
+    se_safe = np.where(se > 0, se, 1.0)
+    p_above = np.where(se > 0, 1.0 - stats.norm.cdf((thr - est) / se_safe), (est > thr).astype(float))
 
     tier = np.where(
         cv_pct <= 12.0,

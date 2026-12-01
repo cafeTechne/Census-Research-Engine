@@ -62,7 +62,7 @@
   <!-- Left card: Papers -->
   <rect x="40" y="244" width="270" height="104" rx="6" fill="#ffffff" stroke="#fda4af" stroke-width="1.5"/>
   <text x="56" y="268" class="card-title">Scientific Literature</text>
-  <text x="56" y="289" class="body" font-weight="700" fill="#be123c">6,330 papers · 1,429 passages</text>
+  <text x="56" y="289" class="body" font-weight="700" fill="#be123c">21,972 papers · 22,086 passages</text>
   <text x="56" y="309" class="body-sm">OpenAlex · Europe PMC full text</text>
   <text x="56" y="328" class="body-sm">Local keyword + semantic index</text>
 
@@ -190,7 +190,7 @@
   <rect x="330" y="1082" width="270" height="72" rx="6" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.4"/>
   <text x="346" y="1104" class="card-title" fill="#075985">Published Study Benchmarks</text>
   <text x="346" y="1124" class="body-sm" fill="#0c4a6e">Searchable local Replication Ledger</text>
-  <text x="346" y="1142" class="body-sm" font-weight="700" fill="#0c4a6e">Calibrated on 16 Studies · 28 Checks</text>
+  <text x="346" y="1142" class="body-sm" font-weight="700" fill="#0c4a6e">Calibrated on 26 Studies · 38 Checks</text>
 
   <!-- Dashed loop line -->
   <path d="M 310 1118 L 328 1118" fill="none" stroke="#0d9488" stroke-width="1.8" stroke-dasharray="3,2" marker-end="url(#arrow-teal)"/>

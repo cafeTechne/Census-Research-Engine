@@ -58,7 +58,11 @@ def run_public_health_audit(
     excess = excess_mortality_counterfactual(
         obs, "_deaths_num", "_pop_num", exposure_col=exposure_col, n_quantiles=5, reference_low_exposure=True
     )
-    plain = summarize_plain_language(conf, topic=topic)
+    plain = summarize_plain_language(
+        conf,
+        topic=topic,
+        exposure_label=f"a {exposure_scale:g}-unit increase in {exposure_col}",
+    )
 
     flags = []
     if not schema["ok"]:

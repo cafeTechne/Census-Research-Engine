@@ -57,7 +57,8 @@ def uninsured_outreach_screen(
         se = np.zeros(len(unins), dtype=float)
 
     zcrit = float(stats.norm.ppf(0.5 + float(confidence_level) / 2.0))
-    p_above = np.where(se > 0, 1.0 - stats.norm.cdf((float(benchmark_pct) - unins) / se), (unins > benchmark_pct).astype(float))
+    se_safe = np.where(se > 0, se, 1.0)
+    p_above = np.where(se > 0, 1.0 - stats.norm.cdf((float(benchmark_pct) - unins) / se_safe), (unins > benchmark_pct).astype(float))
     with np.errstate(divide="ignore", invalid="ignore"):
         cv = np.where((se > 0) & (unins > 1e-9), 100.0 * se / unins, 0.0)
     high_cv = cv > float(max_cv_pct)

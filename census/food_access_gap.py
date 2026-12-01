@@ -55,7 +55,8 @@ def snap_participation_gap(
     se_e = np.maximum(df[eligible_se_col].fillna(0.0).to_numpy(float) * sf_e, 0.0) if eligible_se_col else np.zeros(len(df))
     gap_se = np.sqrt(se_s ** 2 + se_e ** 2)
     zcrit = float(stats.norm.ppf(0.5 + float(confidence_level) / 2.0))
-    p_under = np.where(gap_se > 0, 1.0 - stats.norm.cdf((0.0 - gap_pp) / gap_se), (gap_pp > 0).astype(float))
+    gap_se_safe = np.where(gap_se > 0, gap_se, 1.0)
+    p_under = np.where(gap_se > 0, 1.0 - stats.norm.cdf((0.0 - gap_pp) / gap_se_safe), (gap_pp > 0).astype(float))
 
     out = pd.DataFrame({
         geoid_col: df[geoid_col].astype(str).to_numpy(),
