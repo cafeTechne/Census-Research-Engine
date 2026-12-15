@@ -53,3 +53,6 @@ studies_output/
 
 # Owner-supplied external exports (CDC WONDER, etc.); never commit (docs/data/wonder_exports.md)
 external_data/
+
+# Local agent guide (contains private tool workflows; owner request 2026-12-15)
+CLAUDE.md
