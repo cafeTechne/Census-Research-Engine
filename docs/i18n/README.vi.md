@@ -38,7 +38,7 @@
 **Census Research Engine** là bộ công cụ nghiên cứu dữ liệu Điều tra Dân số Hoa Kỳ (US Census) và y tế công cộng: trích xuất chỉ số so sánh được qua nhiều địa phương và nhiều năm, lượng hóa độ bất định thống kê, và tạo bảng biểu, bản đồ dễ tiếp cận cùng gói kết quả có thể tái lập.
 
 Phiên bản **`v0.210.1`** bao gồm:
-- **85 công cụ MCP Lớp A** (suy luận thống kê đã kiểm chứng qua mô phỏng, trích xuất, mô hình không gian) + **31 công cụ MCP Lớp B** tách biệt hoàn toàn (tìm kiếm tài liệu RAG lai và sổ cái tái lập).
+- **98 công cụ MCP Lớp A** (suy luận thống kê đã kiểm chứng qua mô phỏng, trích xuất, mô hình không gian) + **31 công cụ MCP Lớp B** tách biệt hoàn toàn (tìm kiếm tài liệu RAG lai và sổ cái tái lập).
 - **28 phương pháp bản kê khai đăng ký trước** và **40 hợp đồng định tuyến tác tử** được kiểm thử ngoại tuyến.
 - **51+ bộ sàng lọc cộng đồng cấp khu vực nhỏ** (`census/screen_catalog.py`): y tế, bất bình đẳng (Erreygers, Gini, Atkinson, FGT, Theil), công bằng môi trường (nắng nóng, PM2.5, chì, SVI), tiếp cận y tế (2SFCA), băng thông rộng và nhà ở.
 - **Bản đồ không gian BYM2 toàn 50 bang + DC (`3.138` quận)** kèm mở rộng không-thời gian và kiểm định chéo theo khối không gian.

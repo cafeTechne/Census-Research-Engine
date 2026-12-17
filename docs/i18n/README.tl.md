@@ -38,7 +38,7 @@
 Ang **Census Research Engine** ay isang toolkit para sa pananaliksik gamit ang datos ng US Census at pampublikong kalusugan: kumukuha ng maikukumparang sukatan sa iba't ibang lugar at taon, sumusukat ng statistical uncertainty, at gumagawa ng mga talahanayan, accessible na mapa, at reproducible na resulta.
 
 Kabilang sa bersyon **`v0.210.1`**:
-- **85 Layer A MCP tools** (validated na istatistika, extraction, spatial modeling) + **31 nakahiwalay na Layer B MCP tools** (hybrid literature RAG at replication ledger).
+- **98 Layer A MCP tools** (validated na istatistika, extraction, spatial modeling) + **31 nakahiwalay na Layer B MCP tools** (hybrid literature RAG at replication ledger).
 - **28 pre-registered manifest methods** at **40 offline-tested agent routing contracts**.
 - **51+ pro-social small-area screens** (`census/screen_catalog.py`): kalusugan, hindi pagkakapantay-pantay (Erreygers, Gini, Atkinson, FGT, Theil), hustisyang pangkalikasan (init, PM2.5, tingga, SVI), akses sa ospital/klinika (2SFCA), broadband, at pabahay.
 - **50-estado + DC (`3,138` county) BYM2 spatial at spatio-temporal mapping** na may spatial block cross-validation.

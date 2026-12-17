@@ -39,7 +39,7 @@ Un conjunto de herramientas de investigación para datos del Censo de EE. UU.: e
 
 El motor combina estimaciones de área de la **ACS** (*American Community Survey*), microdatos **PUMS**, conteos del Censo 2020 y resultados externos de salud pública (CDC WONDER, PLACES, County Health Rankings, BEA RPP). En la versión **`v0.210.1`** incluye:
 
-- **85 herramientas MCP de Capa A** (estadística validada, extracción, inferencia causal, mapeo espacial y diagnósticos) + **31 herramientas MCP de Capa B** (literatura científica híbrida RAG y libro de replicación, estrictamente aisladas de `census/`).
+- **98 herramientas MCP de Capa A** (estadística validada, extracción, inferencia causal, mapeo espacial y diagnósticos) + **31 herramientas MCP de Capa B** (literatura científica híbrida RAG y libro de replicación, estrictamente aisladas de `census/`).
 - **28 métodos de manifiesto pre-registrados** y **40 contratos de enrutamiento de agentes** probados sin conexión.
 - **51+ cribados pro-sociales de áreas pequeñas** (`census/screen_catalog.py`): salud pública, desigualdad (Erreygers, Gini, Atkinson, FGT, Theil), justicia ambiental (vulnerabilidad al calor, PM2.5, plomo, SVI), acceso a salud (2SFCA, desiertos maternos/farmacéuticos), banda ancha y vivienda.
 - **Mapeo espacial BYM2 de 50 estados + DC (`3,138` condados)** con extensión espacio-temporal y validación cruzada por bloques espaciales.
@@ -50,7 +50,7 @@ El motor combina estimaciones de área de la **ACS** (*American Community Survey
 
 1. **Capa B — Exploración y Literatura (aislada, 31 herramientas MCP):** búsqueda híbrida de 3 vías (FTS5 + BM25 + vectores densos BGE + pasajes de texto completo) con fusión RRF y reordenamiento BGE para generar semillas de hipótesis con citas verificables.
 2. **Puerta Humana de Pre-Registro:** congelación explícita del manifiesto, huella SHA-256, auditoría de concordancia de variables y protección contra circularidad.
-3. **Capa A — Motor Estadístico Validado (85 herramientas MCP):** inferencia espacial/microdatos con errores estándar **SDR de 80 réplicas**, control de multiplicidad (BH/BY/Holm), diagnóstico de disparidades y paquete sellado final (`y*`).
+3. **Capa A — Motor Estadístico Validado (98 herramientas MCP):** inferencia espacial/microdatos con errores estándar **SDR de 80 réplicas**, control de multiplicidad (BH/BY/Holm), diagnóstico de disparidades y paquete sellado final (`y*`).
 
 ## Instalación e Inicio Rápido
 

@@ -39,7 +39,7 @@
 
 Das System kombiniert **ACS**-Gebietsschätzungen, **PUMS**-Mikrodaten, Daten des US-Zensus 2020 sowie externe Gesundheitsdaten (CDC WONDER, PLACES, County Health Rankings, BEA RPP). Version **`v0.210.1`** bietet:
 
-- **85 Layer-A-MCP-Tools** (simulationsvalidierte Inferenz, Datenextraktion, Raummodelle) + **31 strikt isolierte Layer-B-MCP-Tools** (hybride Literatur-RAG-Suche & Replikationsregister).
+- **98 Layer-A-MCP-Tools** (simulationsvalidierte Inferenz, Datenextraktion, Raummodelle) + **31 strikt isolierte Layer-B-MCP-Tools** (hybride Literatur-RAG-Suche & Replikationsregister).
 - **28 präregistrierte Manifest-Methoden** und **40 offline geprüfte Agenten-Routing-Verträge**.
 - **51+ gemeinwohlorientierte Kleinraum-Screens** (`census/screen_catalog.py`): Gesundheit, Ungleichheit (Erreygers, Gini, Atkinson, FGT, Theil), Umweltgerechtigkeit (Hitze, PM2.5, Blei, SVI), Gesundheitsversorgung (2SFCA), Breitband und Wohnen.
 - **50-Staaten + DC (`3.138` Countys) BYM2-Krankheitskartierung** inkl. raum-zeitlicher Erweiterung und räumlicher Block-Kreuzvalidierung.

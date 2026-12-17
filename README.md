@@ -28,7 +28,7 @@
 <p align="center">
   <picture>
     <source media="(min-width: 768px)" srcset="docs/assets/census_research_engine_architecture.png">
-    <img src="docs/assets/census_research_engine_architecture_vertical.png" alt="Census Research Engine v0.209 Architecture: end-to-end flow from official US Census/health datastores and Layer B hybrid literature RAG through the human pre-registration gate, Layer A validated statistical engine (85 MCP tools, 51+ pro-social screens), and iterative empirical calibration ledger to a SHA-256 sealed output bundle.">
+    <img src="docs/assets/census_research_engine_architecture_vertical.png" alt="Census Research Engine v0.209 Architecture: end-to-end flow from official US Census/health datastores and Layer B hybrid literature RAG through the human pre-registration gate, Layer A validated statistical engine (98 MCP tools, 51+ pro-social screens), and iterative empirical calibration ledger to a SHA-256 sealed output bundle.">
   </picture>
 </p>
 <p align="center">
@@ -180,7 +180,7 @@ flowchart LR
 
 ### Dual-MCP Setup (Claude Desktop / Cursor / Antigravity)
 
-If you use an AI assistant that supports MCP, you can connect the statistical engine and (optionally) the literature server side by side. Under the hood, the statistical server exposes **85 MCP tools**, **28 pre-registered manifest methods**, and **40 offline-tested agent routing contracts** (plus 31 optional literature tools in Layer B).
+If you use an AI assistant that supports MCP, you can connect the statistical engine and (optionally) the literature server side by side. Under the hood, the statistical server exposes **98 MCP tools**, **28 pre-registered manifest methods**, and **40 offline-tested agent routing contracts** (plus 31 optional literature tools in Layer B).
 
 ```bash
 claude mcp add census -- python mcp_server.py --profile publication
@@ -193,7 +193,7 @@ Call `get_recipe()` (or `get_recipe(query="spatial")`) to search the 33 task gui
 
 | Profile | Tools | Use |
 | :--- | ---: | :--- |
-| `full` (default) | 85 | All registered Layer A tools; use this for the complete research workflow |
+| `full` (default) | 98 | All registered Layer A tools; use this for the complete research workflow |
 | `publication` | 10 | Focused manuscript profile: manifests, figures, tables, bundles, and verification |
 | `epidemiology` | 25 | Focused epidemiology profile: WONDER/PLACES outcomes, BYM2/EB, QBA, disparity, and stratified analysis |
 | `core` | 16 | A smaller set for discovery, extraction, basic models, group/PUMS tests and outputs; guided results include `summary` and `next_step` |
@@ -244,25 +244,26 @@ python -m census tool minimum_detectable_difference --arg moe1=2.1 --arg moe2=2.
 </details>
 
 <details>
-<summary>All 85 MCP tools, grouped by purpose</summary>
+<summary>All 98 MCP tools, grouped by purpose</summary>
 
 The analysis tables below explain which to choose. This inventory also includes discovery, maintenance and review tools.
 
 | Purpose | Tool names |
 | :--- | :--- |
-| Orientation | `get_recipe`, `get_research_protocol` |
+| Orientation | `get_recipe`, `get_research_protocol`, `mcp_capabilities` |
 | Find geography and measures | `list_states`, `list_vintages`, `list_places`, `list_counties`, `list_tracts`, `list_zctas`, `search_tables`, `list_variables`, `describe_variable` |
 | Plan, extract and reproduce data | `plan_extraction`, `download_table`, `batch_download`, `fetch_table_data`, `query_data_profile`, `replay_extraction`, `generate_codebook`, `cache_import` |
 | Review cross-release meanings | `check_variable_concordance`, `draft_crosswalk_override`, `record_crosswalk_review`, `draft_rule_override`, `record_rule_review`, `validate_crosswalks` |
 | Derive and aggregate | `derive_estimate`, `check_replicate_availability`, `aggregate_geographies`, `median_from_distribution`, `apportion_tracts` |
 | Assess precision and compare estimates | `calculate_cv`, `calculate_significance`, `batch_significance`, `trend_test`, `minimum_detectable_difference`, `reliability_profile` |
 | Analyze area-level relationships | `build_analysis_frame`, `fit_model`, `compare_groups`, `correlation_matrix`, `rank_areas`, `build_index`, `disparity_measures`, `bias_analysis` |
-| Agreement, evidence and causal designs | `check_agreement`, `combine_estimates`, `estimate_effect`, `regression_discontinuity` |
-| Geographic analysis and maps | `get_boundaries`, `custom_area_mapping`, `make_map`, `make_web_map`, `spatial_autocorrelation`, `spatial_regression`, `spatial_scan`, `spatial_model` |
-| Small-area and hierarchical models | `small_area_estimates`, `spatial_small_area_estimates`, `multilevel_model`, `designation_accuracy` |
-| Survey microdata | `pums_tabulate`, `test_association`, `pums_regression`, `decompose_gap`, `stratified_analysis` |
-| Time, demography and purchasing power | `interrupted_series`, `joinpoint`, `demography_analysis`, `difference_in_differences`, `adjust_inflation`, `adjust_for_place`, `place_adjust_frame` |
-| Register studies and publishable outputs | `create_manifest`, `run_manifest`, `run_variant`, `make_figure`, `make_table`, `make_results_bundle`, `list_health_sources` |
+| Agreement, evidence and causal designs | `check_agreement`, `combine_estimates`, `estimate_effect`, `regression_discontinuity`, `confounding_screen`, `doubly_robust_did_workflow` |
+| Geographic analysis and maps | `get_boundaries`, `custom_area_mapping`, `make_map`, `make_web_map`, `spatial_autocorrelation`, `spatial_regression`, `spatial_scan`, `spatial_model`, `spatial_accessibility`, `spatial_spillover`, `hotspot_persistence` |
+| Small-area and hierarchical models | `small_area_estimates`, `spatial_small_area_estimates`, `multilevel_model`, `designation_accuracy`, `stabilize_rates` |
+| Survey microdata | `pums_tabulate`, `test_association`, `pums_regression`, `decompose_gap`, `stratified_analysis`, `aggregate_pums_areas`, `fgt_pums_exact_workflow`, `poverty_severity_fgt` |
+| Time, demography and purchasing power | `interrupted_series`, `joinpoint`, `demography_analysis`, `difference_in_differences`, `adjust_inflation`, `adjust_for_place`, `place_adjust_frame`, `real_income_gap` |
+| Equity, access and burden screens | `list_equity_screens`, `run_equity_screen`, `ej_cumulative_burden`, `syndemic_screen` |
+| Register studies and publishable outputs | `create_manifest`, `run_manifest`, `run_variant`, `make_figure`, `make_table`, `make_results_bundle`, `list_health_sources`, `list_manifest_methods`, `verify_bundle` |
 | Numerical checks and exact verification | `run_validation`, `verify_proposition` |
 
 </details>
@@ -595,7 +596,7 @@ census/
   panel.py         Slugs, codebooks, tidy panels, Parquet
   geo.py, tables.py, export.py, errors.py, __main__.py (CLI)
 layer_b_openscholar/  Strictly isolated exploratory literature, RAG & calibration engine (31 MCP tools)
-mcp_server.py      Layer A MCP server (instructions + 85 tools)
+mcp_server.py      Layer A MCP server (instructions + 98 tools)
 acs_downloader.py  Tkinter GUI (maintenance mode)
 metadata/          Per-vintage ACS metadata archive with manifest
 crosswalks/        Reviewed concordance overrides and their evidence
@@ -638,7 +639,7 @@ Every technical term linked with a hover tooltip in this README is defined here 
 | **BEA RPP** | **Bureau of Economic Analysis Regional Price Parities**: cost-of-living indexes (100 = US average) used to convert nominal dollars into real local purchasing power. |
 | **BH / BY / Holm Multiplicity Control** | Statistical p-value adjustments (Benjamini–Hochberg, Benjamini–Yekutieli, Holm–Bonferroni) that prevent false positives when testing many outcomes or thousands of counties at once. |
 | **RAG, FTS5, Dense Vectors & RRF** | **RAG (Retrieval-Augmented Generation)** pulls grounded passages from a local document database before answering. **FTS5** is SQLite's fast keyword search; **dense vectors** (neural embeddings) capture semantic meaning even when exact words differ; **RRF (Reciprocal Rank Fusion)** merges keyword and semantic rankings into one combined list. |
-| **MCP** | **Model Context Protocol**: a standardized interface allowing AI assistants and IDEs to invoke our Layer A (`85`) and Layer B (`31`) tools directly with validated schemas. |
+| **MCP** | **Model Context Protocol**: a standardized interface allowing AI assistants and IDEs to invoke our Layer A (`98`) and Layer B (`31`) tools directly with validated schemas. |
 | **WCAG / ARIA / Zero-CDN CSP** | Web accessibility standards (screen-reader labels, data tables, colorblind-safe palettes) paired with a Content Security Policy that loads zero external internet scripts so generated HTML maps work safely offline. |
 | **SHA-256** | A cryptographic fingerprint (hash) of a file or results bundle; changing even a single digit changes the hash, proving reproducibility and tamper-evidence. |
 

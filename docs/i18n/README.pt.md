@@ -38,7 +38,7 @@
 **Census Research Engine** é um conjunto de ferramentas de pesquisa para dados do Censo dos EUA e saúde pública: extrai métricas comparáveis entre locais e anos, quantifica a incerteza estatística e produz tabelas, mapas acessíveis e pacotes de resultados reprodutíveis.
 
 A versão **`v0.210.1`** reúne:
-- **85 ferramentas MCP da Camada A** (inferência validada por simulação, extração e modelos espaciais) + **31 ferramentas MCP da Camada B** isoladas (busca híbrida RAG em literatura científica e livro de replicação).
+- **98 ferramentas MCP da Camada A** (inferência validada por simulação, extração e modelos espaciais) + **31 ferramentas MCP da Camada B** isoladas (busca híbrida RAG em literatura científica e livro de replicação).
 - **28 métodos de manifesto pré-registrados** e **40 contratos de roteamento de agentes** testados offline.
 - **51+ triagens pró-sociais de pequenas áreas** (`census/screen_catalog.py`): saúde pública, desigualdade (Erreygers, Gini, Atkinson, FGT, Theil), justiça ambiental (calor, PM2.5, chumbo, SVI), acesso à saúde (2SFCA), banda larga e moradia.
 - **Mapeamento espacial BYM2 em 50 estados + DC (`3.138` condados)** com extensão espaço-temporal e validação cruzada espacial.

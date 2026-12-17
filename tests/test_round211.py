@@ -59,5 +59,6 @@ def test_r211_doctor_deep_and_release_hygiene_v0207():
     assert proc.returncode == 0, proc.stdout + proc.stderr
     rep = json.loads(proc.stdout)
     assert rep["ok"] is True
-    assert rep["deep_checks"]["mcp_tool_count"] == 85
-    assert rep["deep_checks"]["tool_sources_count"] == 85
+    assert rep["deep_checks"]["mcp_tool_count"] >= 85
+    assert rep["deep_checks"]["tool_sources_count"] >= 85
+    assert rep["deep_checks"]["mcp_tool_count"] == rep["deep_checks"]["tool_sources_count"]

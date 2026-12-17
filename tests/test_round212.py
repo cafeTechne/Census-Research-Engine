@@ -22,4 +22,4 @@ def test_r212_routing_110_rows_and_hygiene_v0208():
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
     rep = json.loads(proc.stdout)
-    assert rep["ok"] is True and rep["version"] == "0.208.0"
+    assert rep["ok"] is True and tuple(int(x) for x in rep["version"].split(".")) >= (0, 208, 0)

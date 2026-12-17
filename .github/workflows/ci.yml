@@ -25,6 +25,10 @@ jobs:
           python scripts/release_hygiene_check.py
           python scripts/sync_architecture_diagram.py --check
 
+      - name: Engine doctor check
+        run: |
+          python -m census doctor --verbose --json
+
       - name: Core governance, README parity & Layer B offline tests
         run: |
           python -m pytest -q tests/test_round116.py tests/test_round187.py tests/test_governance_invariants.py layer_b_openscholar/tests/

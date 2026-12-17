@@ -5,7 +5,16 @@ each tagged release (`v<version>`) is archived on Zenodo with its own DOI (see
 [Releasing](#releasing)). Plans and acceptance criteria for each round are in
 `PLAN_ROUND_<n>.md`.
 
-## 0.210.1: Full 51-screen Layer A stress test (6 bugs fixed), 26-study Replication Registry & 22k passages
+## Unreleased
+
+- **Bug-Report Fixes (`tests/test_bug_report_2026_12_15.py`):**
+  - Europe PMC miner paginates with `cursorMark` (`state["source_cursors"]`), with backward compatibility for legacy integer page cursors.
+  - `aggregate_pums_areas` passes `output_format` through (enabling `replicate_dict`) and raises `ValueError` on unsupported formats.
+  - Manifest checkpoints (`census/manifest/run.py`) are HMAC-SHA256 authenticated with a per-user `0600` key and verified before unpickling; checkpoint keys now include a coordinates hash and package version.
+- **Layer B Resilience:** Added rate-limit circuit breaker and cache utilities (`layer_b_openscholar/cache_utils.py`).
+- **Rounds 213–219:** Added compatibility audits (`docs/audits/round213_compatibility.md`–`round219_compatibility.md`), recipes, regression/fuzz tests, and `census/pums_aggregate.py` & `census/workflows_screens.py` (bringing Layer A to 98 MCP tools).
+
+## 0.210.1 (2026-12-01): Full 51-screen Layer A stress test (6 bugs fixed), 26-study Replication Registry & 22k passages
 
 - **Layer A Bug Fixes Caught via Nationwide Stress-Testing (`tests/test_stress_zero_se_and_ct_guards.py`):**
   - Eliminated eager zero-SE `RuntimeWarning: divide by zero` across `census/ej_screen.py`, `census/equity_diagnostics.py`, `census/insurance_gap.py`, and `census/food_access_gap.py`.

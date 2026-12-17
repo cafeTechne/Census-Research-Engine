@@ -39,7 +39,7 @@
 
 Le moteur combine les estimations zonales de l'**ACS**, les microdonnées **PUMS**, le recensement de 2020 et des données de santé publique (CDC WONDER, PLACES, County Health Rankings, BEA RPP). La version **`v0.210.1`** offre :
 
-- **85 outils MCP Couche A** (inférence statistique validée par simulation, extraction, modèles spatiaux) + **31 outils MCP Couche B** strictement isolés (recherche documentaire RAG hybride et registre de réplication).
+- **98 outils MCP Couche A** (inférence statistique validée par simulation, extraction, modèles spatiaux) + **31 outils MCP Couche B** strictement isolés (recherche documentaire RAG hybride et registre de réplication).
 - **28 méthodes de manifeste pré-enregistrées** et **40 contrats de routage d'agents** testés hors ligne.
 - **51+ cribles pro-sociaux sur petites zones** (`census/screen_catalog.py`) : santé publique, inégalités (Erreygers, Gini, Atkinson, FGT, Theil), justice environnementale (chaleur, PM2.5, plomb, SVI), accès aux soins (2SFCA), haut débit et logement.
 - **Cartographie spatiale BYM2 sur 50 États + DC (`3 138` comtés)** avec extension spatio-temporelle et validation croisée par blocs spatiaux.
