@@ -75,7 +75,7 @@ def child_nutrition_cep_screen(
         gap_se = np.full(len(df), np.nan, dtype=float)
         se_method = "none"
 
-    cv = np.where((gap_pp > 0) & np.isfinite(gap_se), gap_se / gap_pp, np.nan)
+    cv = np.where((gap_pp > 0) & np.isfinite(gap_se), gap_se / np.where(gap_pp > 0, gap_pp, 1.0), np.nan)
     cv_unreliable = np.where(np.isfinite(cv), cv > float(cv_threshold), False)
 
     ids = df[id_col].astype(str).tolist() if id_col in df.columns else [str(i) for i in range(len(df))]

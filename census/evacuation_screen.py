@@ -16,11 +16,15 @@ import pandas as pd
 from census.variance import REPLICATE_COUNT, Z90
 
 
-def _norm_share(arr: np.ndarray) -> np.ndarray:
+def _norm_share(arr: np.ndarray, *, is_percent: Optional[bool] = None) -> np.ndarray:
     finite = arr[np.isfinite(arr)]
     if finite.size == 0:
         return arr
-    if float(np.nanmax(finite)) > 1.5:
+    mx = float(np.nanmax(finite))
+    if mx > 100.5:
+        raise ValueError(f"share column appears to contain raw counts (max={mx:.2f} > 100); pass 0-1 or 0-100 shares")
+    use_pct = (mx > 1.5) if is_percent is None else bool(is_percent)
+    if use_pct:
         return np.clip(arr / 100.0, 0.0, 1.0)
     return np.clip(arr, 0.0, 1.0)
 
@@ -42,6 +46,7 @@ def evacuation_vulnerability_screen(
     id_col: str = "geoid",
     weights: Tuple[float, float, float, float, float] = (0.30, 0.20, 0.20, 0.20, 0.10),
     cv_threshold: float = 0.30,
+    percent: Optional[bool] = None,
 ) -> Dict[str, Any]:
     """Rank small areas for disaster-evacuation assistance with SDR SEs and CV gating."""
     req = [population_col, no_vehicle_col, mobile_home_col, elderly_alone_col, disability_col]
@@ -78,29 +83,38 @@ def evacuation_vulnerability_screen(
         )
 
     pop = df[population_col].to_numpy(dtype=float, copy=True)
-    veh = _norm_share(df[no_vehicle_col].to_numpy(dtype=float, copy=True))
-    mob = _norm_share(df[mobile_home_col].to_numpy(dtype=float, copy=True))
-    eld = _norm_share(df[elderly_alone_col].to_numpy(dtype=float, copy=True))
-    dis = _norm_share(df[disability_col].to_numpy(dtype=float, copy=True))
+    share_cols = [no_vehicle_col, mobile_home_col, elderly_alone_col, disability_col]
+    if lep_col is not None:
+        share_cols.append(lep_col)
+    raw_map = {c: df[c].to_numpy(dtype=float, copy=True) for c in share_cols}
+    if percent is None:
+        joint_max = max(
+            (float(np.nanmax(a[np.isfinite(a)])) for a in raw_map.values() if np.isfinite(a).any()),
+            default=0.0,
+        )
+        is_pct = joint_max > 1.5
+    else:
+        is_pct = bool(percent)
+    veh = _norm_share(raw_map[no_vehicle_col], is_percent=is_pct)
+    mob = _norm_share(raw_map[mobile_home_col], is_percent=is_pct)
+    eld = _norm_share(raw_map[elderly_alone_col], is_percent=is_pct)
+    dis = _norm_share(raw_map[disability_col], is_percent=is_pct)
     lep = (
-        _norm_share(df[lep_col].to_numpy(dtype=float, copy=True))
+        _norm_share(raw_map[lep_col], is_percent=is_pct)
         if lep_col is not None
         else np.zeros(len(df), dtype=float)
     )
 
     score = 100.0 * (w_veh * veh + w_mob * mob + w_eld * eld + w_dis * dis + w_lep * lep)
 
-    share_cols = [no_vehicle_col, mobile_home_col, elderly_alone_col, disability_col]
-    if lep_col is not None:
-        share_cols.append(lep_col)
     rep_map = {c: _rep_cols(df, c) for c in share_cols}
     if all(rep_map.values()):
-        r_veh = _norm_share(df[rep_map[no_vehicle_col]].to_numpy(dtype=float, copy=True))  # type: ignore[index]
-        r_mob = _norm_share(df[rep_map[mobile_home_col]].to_numpy(dtype=float, copy=True))  # type: ignore[index]
-        r_eld = _norm_share(df[rep_map[elderly_alone_col]].to_numpy(dtype=float, copy=True))  # type: ignore[index]
-        r_dis = _norm_share(df[rep_map[disability_col]].to_numpy(dtype=float, copy=True))  # type: ignore[index]
+        r_veh = _norm_share(df[rep_map[no_vehicle_col]].to_numpy(dtype=float, copy=True), is_percent=is_pct)  # type: ignore[index]
+        r_mob = _norm_share(df[rep_map[mobile_home_col]].to_numpy(dtype=float, copy=True), is_percent=is_pct)  # type: ignore[index]
+        r_eld = _norm_share(df[rep_map[elderly_alone_col]].to_numpy(dtype=float, copy=True), is_percent=is_pct)  # type: ignore[index]
+        r_dis = _norm_share(df[rep_map[disability_col]].to_numpy(dtype=float, copy=True), is_percent=is_pct)  # type: ignore[index]
         r_lep = (
-            _norm_share(df[rep_map[lep_col]].to_numpy(dtype=float, copy=True))  # type: ignore[index]
+            _norm_share(df[rep_map[lep_col]].to_numpy(dtype=float, copy=True), is_percent=is_pct)  # type: ignore[index]
             if lep_col is not None
             else np.zeros_like(r_veh)
         )
@@ -112,7 +126,7 @@ def evacuation_vulnerability_screen(
         score_se = np.full(len(df), np.nan, dtype=float)
         se_method = "none"
 
-    cv = np.where((score > 0) & np.isfinite(score_se), score_se / score, np.nan)
+    cv = np.where((score > 0) & np.isfinite(score_se), score_se / np.where(score > 0, score, 1.0), np.nan)
     cv_unreliable = np.where(np.isfinite(cv), cv > float(cv_threshold), False)
 
     tiers = [

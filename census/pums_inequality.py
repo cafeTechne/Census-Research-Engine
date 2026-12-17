@@ -99,15 +99,34 @@ def pums_inequality(df: pd.DataFrame, var: Any, weight: str = "person", where: A
     out = dict(var=str(var), weight=weight, n=int(len(y)), table=table, notes=notes, audit=AUDIT)
     if by is not None:
         levels = sorted(pd.unique(v["by"]))
-        if len(levels) != 2:
-            raise ValueError("by must define exactly two groups")
-        groups, ginis = {}, []
+        if len(levels) < 2:
+            raise ValueError("by must define at least two groups")
+        groups, ginis, summary_rows = {}, [], []
         for g in levels:
             m = v["by"] == g
             t, n_ = _table(y[m], W[m], min_n)
-            groups[_label(g)] = dict(n=int(m.sum()), table=t, notes=n_)
-            ginis.append(core.measures(y[m], W[m])["gini"])
-        d = core.sdr_summary(ginis[1]-ginis[0])
-        out.update(groups=groups, gini_difference=dict(**d, validated=bool(GINI_DIFFERENCE_VALIDATED and d["se"] > 0),
-                                                       groups=[_label(g) for g in levels]))
+            lbl = _label(g)
+            groups[lbl] = dict(n=int(m.sum()), table=t, notes=n_)
+            g_arr = core.measures(y[m], W[m])["gini"]
+            ginis.append(g_arr)
+            g_row = t.loc[t["measure"] == "gini"].iloc[0]
+            summary_rows.append(
+                dict(
+                    group=lbl,
+                    n=int(m.sum()),
+                    gini=float(g_row["estimate"]),
+                    se=float(g_row["se"]),
+                    lower=float(g_row["lower"]),
+                    upper=float(g_row["upper"]),
+                )
+            )
+        out["groups"] = groups
+        out["group_summary"] = pd.DataFrame(summary_rows)
+        if len(levels) == 2:
+            d = core.sdr_summary(ginis[1] - ginis[0])
+            out["gini_difference"] = dict(
+                **{k: float(val) for k, val in d.items()},
+                validated=bool(GINI_DIFFERENCE_VALIDATED and d["se"] > 0),
+                groups=[_label(g) for g in levels],
+            )
     return out

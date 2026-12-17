@@ -20,7 +20,10 @@ def _norm_share(arr: np.ndarray) -> np.ndarray:
     finite = arr[np.isfinite(arr)]
     if finite.size == 0:
         return arr
-    if float(np.nanmax(finite)) > 1.5:
+    mx = float(np.nanmax(finite))
+    if mx > 100.5:
+        raise ValueError(f"share column appears to contain raw counts (max={mx:.2f} > 100); pass 0-1 or 0-100 shares")
+    if mx > 1.5:
         return np.clip(arr / 100.0, 0.0, 1.0)
     return np.clip(arr, 0.0, 1.0)
 
@@ -95,7 +98,7 @@ def energy_burden_liheap_screen(
         score_se = np.full(len(df), np.nan, dtype=float)
         se_method = "none"
 
-    cv = np.where((score > 0) & np.isfinite(score_se), score_se / score, np.nan)
+    cv = np.where((score > 0) & np.isfinite(score_se), score_se / np.where(score > 0, score, 1.0), np.nan)
     cv_unreliable = np.where(np.isfinite(cv), cv > float(cv_threshold), False)
     tiers = [
         "severe_energy_burden" if v >= float(severe_burden_pct)

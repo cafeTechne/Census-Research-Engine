@@ -88,13 +88,29 @@ def regression_discontinuity(frame: pd.DataFrame, outcome: str, running: str, cu
     notes.append("The estimate is the robust bias-corrected (local quadratic) jump; the conventional local linear "
                  "estimate is in 'conventional'. A causal reading needs no other change at the cutoff (check "
                  "covariate_jumps and placebo cutoffs).")
-    out.update(notes=notes, audit=AUDIT, n=len(d), cutoff=cutoff)
-    return out
+    out.update(notes=notes, audit=AUDIT, n=int(len(d)), cutoff=float(cutoff))
+    return _to_py(out)
+
+
+def _to_py(obj: Any) -> Any:
+    if isinstance(obj, np.floating):
+        return float(obj)
+    if isinstance(obj, np.integer):
+        return int(obj)
+    if isinstance(obj, np.bool_):
+        return bool(obj)
+    if isinstance(obj, dict):
+        return {k: _to_py(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_to_py(v) for v in obj]
+    if isinstance(obj, tuple):
+        return tuple(_to_py(v) for v in obj)
+    return obj
 
 
 def _jump(x, y, c, h, w, R, level):
     try:
         r = rc.rdd(x, y, c, h=h, weights=w, replicate_weights=R, level=level)
-        return dict(estimate=r["robust_estimate"], lower=r["robust_lower"], upper=r["robust_upper"])
+        return dict(estimate=float(r["robust_estimate"]), lower=float(r["robust_lower"]), upper=float(r["robust_upper"]))
     except (ValueError, np.linalg.LinAlgError) as exc:
         return dict(error=str(exc))

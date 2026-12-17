@@ -78,7 +78,15 @@ class LocalLiteratureIndex:
             )
 
     def ingest_papers(self, papers: Iterable[Dict[str, Any]], source: str = "local") -> int:
-        inserted = 0
+        stats = self.ingest_papers_detailed(papers, source=source)
+        return stats["new"] + stats["updated"] + stats["unchanged"]
+
+    def ingest_papers_detailed(
+        self,
+        papers: Iterable[Dict[str, Any]],
+        source: str = "local",
+    ) -> Dict[str, int]:
+        stats = {"new": 0, "updated": 0, "unchanged": 0}
         with self._connect() as conn:
             for p in papers:
                 pid = (p.get("paperId") or p.get("doi") or "").strip()
@@ -87,33 +95,59 @@ class LocalLiteratureIndex:
                     continue
                 abstract = (p.get("abstract") or "").strip()
                 venue = (p.get("venue") or "").strip()
+                authors_json = json.dumps(p.get("authors") or [])
+                values = (
+                    p.get("doi") or "",
+                    title,
+                    abstract,
+                    p.get("year"),
+                    venue,
+                    int(p.get("citationCount") or 0),
+                    authors_json,
+                    p.get("url") or "",
+                    p.get("openAccessPdf") or "",
+                    source,
+                )
+                previous = conn.execute(
+                    """
+                    SELECT doi, title, abstract, year, venue, citation_count,
+                           authors_json, url, open_access_pdf, source
+                    FROM papers WHERE paper_id = ?
+                    """,
+                    (pid,),
+                ).fetchone()
+                if previous is None:
+                    stats["new"] += 1
+                elif tuple(previous[:-1]) == values[:-1]:
+                    stats["unchanged"] += 1
+                    continue
+                else:
+                    stats["updated"] += 1
                 conn.execute(
                     """
-                    INSERT OR REPLACE INTO papers
+                    INSERT INTO papers
                     (paper_id, doi, title, abstract, year, venue, citation_count, authors_json, url, open_access_pdf, source)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(paper_id) DO UPDATE SET
+                        doi=excluded.doi,
+                        title=excluded.title,
+                        abstract=excluded.abstract,
+                        year=excluded.year,
+                        venue=excluded.venue,
+                        citation_count=excluded.citation_count,
+                        authors_json=excluded.authors_json,
+                        url=excluded.url,
+                        open_access_pdf=excluded.open_access_pdf,
+                        source=excluded.source
                     """,
-                    (
-                        pid,
-                        p.get("doi") or "",
-                        title,
-                        abstract,
-                        p.get("year"),
-                        venue,
-                        int(p.get("citationCount") or 0),
-                        json.dumps(p.get("authors") or []),
-                        p.get("url") or "",
-                        p.get("openAccessPdf") or "",
-                        source,
-                    ),
+                    (pid, *values),
                 )
                 conn.execute("DELETE FROM papers_fts WHERE paper_id = ?", (pid,))
                 conn.execute(
                     "INSERT INTO papers_fts (paper_id, title, abstract, venue) VALUES (?, ?, ?, ?)",
                     (pid, title, abstract, venue),
                 )
-                inserted += 1
-        return inserted
+        return stats
 
     def ingest_jsonl(self, jsonl_path: str | Path, source: str = "jsonl") -> int:
         p = Path(jsonl_path)

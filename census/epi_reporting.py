@@ -247,9 +247,10 @@ def allocation_note(summary: Sequence[Mapping[str, Any]]) -> List[str]:
 
 # ------------------------------------------------------------------ Table 1 and limitations
 def table_one(frame: pd.DataFrame, exposure: str, variables: Sequence[str], population: Optional[str] = None,
-              groups: int = 3) -> pd.DataFrame:
+              groups: int = 3, weighted_stats: bool = False) -> pd.DataFrame:
     """Study areas described by exposure tertile (or ``groups`` quantile groups): areas, population, and the mean,
-    median and median SE (from ``<v>_se``) of each variable. The last column block is all areas."""
+    median and median SE (from ``<v>_se``) of each variable. The last column block is all areas.
+    Set ``weighted_stats=True`` (with ``population``) for population-weighted means and medians."""
     f = frame.dropna(subset=[exposure]).copy()
     if len(f) < groups:
         raise ValueError("too few areas for the exposure groups")
@@ -258,11 +259,25 @@ def table_one(frame: pd.DataFrame, exposure: str, variables: Sequence[str], popu
     for gname, g in list(f.groupby("_group", observed=True))+[("All", f)]:
         col = {"group": str(gname), "areas": int(len(g)),
                f"{exposure} range": f"{g[exposure].min():.4g} to {g[exposure].max():.4g}"}
+        w_all = None
         if population:
-            col["population"] = float(g[population].sum())
+            w_all = pd.to_numeric(g[population], errors="coerce").fillna(0.0).clip(lower=0.0).to_numpy(dtype=float)
+            col["population"] = float(w_all.sum())
         for v in variables:
             x = pd.to_numeric(g[v], errors="coerce")
-            col[f"{v} mean"] = float(x.mean()); col[f"{v} median"] = float(x.median())
+            if weighted_stats and w_all is not None:
+                xv = x.to_numpy(dtype=float)
+                ok = np.isfinite(xv) & (w_all > 0)
+                if np.any(ok):
+                    xo, wo = xv[ok], w_all[ok]
+                    col[f"{v} mean"] = float(np.average(xo, weights=wo))
+                    order = np.argsort(xo, kind="mergesort")
+                    xs, ws = xo[order], wo[order]
+                    col[f"{v} median"] = float(np.interp(0.5, np.cumsum(ws) / ws.sum(), xs))
+                else:
+                    col[f"{v} mean"] = float("nan"); col[f"{v} median"] = float("nan")
+            else:
+                col[f"{v} mean"] = float(x.mean()); col[f"{v} median"] = float(x.median())
             if f"{v}_se" in g:
                 col[f"{v} median SE"] = float(pd.to_numeric(g[f"{v}_se"], errors="coerce").median())
         cols.append(col)

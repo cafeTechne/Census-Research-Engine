@@ -124,8 +124,24 @@ def estimate_effect(frame: pd.DataFrame, outcome: str, treatment: str, confounde
         notes.append(f"Confounders with sampling error {noisy}: plain AIPW leaves residual confounding (Round 47: "
                      "coverage .77-.87 at reliability .7-.9). Use calibrate=True with _se columns (validated).")
     validated = not noisy and not (method == "ipw" and positivity["limited_overlap"])
-    return dict(kind="treatment", method=method, ate=out, n=len(y), n_treated=int(T.sum()), validated=validated,
-                notes=notes, audit=AUDIT, positivity=positivity)
+    return _to_py(dict(kind="treatment", method=method, ate=out, n=int(len(y)), n_treated=int(T.sum()), validated=validated,
+                       notes=notes, audit=AUDIT, positivity=positivity))
+
+
+def _to_py(obj: Any) -> Any:
+    if isinstance(obj, np.floating):
+        return float(obj)
+    if isinstance(obj, np.integer):
+        return int(obj)
+    if isinstance(obj, np.bool_):
+        return bool(obj)
+    if isinstance(obj, dict):
+        return {k: _to_py(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_to_py(v) for v in obj]
+    if isinstance(obj, tuple):
+        return tuple(_to_py(v) for v in obj)
+    return obj
 
 
 def _aipw_calibrated_mixed(y, T, Z, idx, S2, rng, boot=200):
@@ -166,9 +182,9 @@ def iv_slope(frame: pd.DataFrame, outcome: str, x: str, instrument: str,
         notes.append(f"WEAK INSTRUMENT: F < {IV_UNSTABLE_F}. The 2SLS point estimate is unstable (Round 47: mean bias "
                      "about +-1 on a slope of .5 at F 2-5) and its Wald interval is very wide; report the "
                      "Anderson-Rubin interval, which may be unbounded.")
-    return dict(kind="iv", iv=iv, ar_interval=ar, ols_naive=ols, first_stage_corr=float(r), first_stage_f=F,
-                n=len(vals[0]), validated=F >= IV_WALD_F_CUTOFF, ar_validated=AR_VALIDATED, notes=notes,
-                audit=ROBUST_AUDIT)
+    return _to_py(dict(kind="iv", iv=iv, ar_interval=ar, ols_naive=ols, first_stage_corr=float(r), first_stage_f=float(F),
+                       n=int(len(vals[0])), validated=bool(F >= IV_WALD_F_CUTOFF), ar_validated=AR_VALIDATED, notes=notes,
+                       audit=ROBUST_AUDIT))
 
 
 def first_stage_f(x, instrument, controls=None) -> float:
@@ -207,4 +223,4 @@ def mediation(frame: pd.DataFrame, x: str, mediator: str, outcome: str, controls
     if noisy:
         notes.append("EXPLORATORY: the mediator has sampling error; validation coverage fell to .69-.72 "
                      f"(attenuated indirect effect) ({AUDIT}). Use calibrate=True with a _se column (Round 47, validated).")
-    return dict(kind="mediation", method=method, indirect=out, n=len(vals[0]), validated=not noisy, notes=notes, audit=AUDIT)
+    return _to_py(dict(kind="mediation", method=method, indirect=out, n=int(len(vals[0])), validated=not noisy, notes=notes, audit=AUDIT))

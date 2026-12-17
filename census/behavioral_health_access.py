@@ -112,7 +112,7 @@ def behavioral_health_desert_screen(
         score_se = np.full(len(df), np.nan, dtype=float)
         se_method = "none"
 
-    cv = np.where((score > 0) & np.isfinite(score_se), score_se / score, np.nan)
+    cv = np.where((score > 0) & np.isfinite(score_se), score_se / np.where(score > 0, score, 1.0), np.nan)
     cv_unreliable = np.where(np.isfinite(cv), cv > float(cv_threshold), False)
     is_shortage = deficit_fte > 0.0
     zero_provider = prov == 0.0

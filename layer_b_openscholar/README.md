@@ -23,3 +23,15 @@ pip install -r layer_b_openscholar/requirements.txt
 
 ## Mode 2 (future upgrade, only if Mode 1 proves need)
 If Mode 1 proves valuable across several real studies and you want fully offline retrieval without hitting Semantic Scholar, index a **domain-scoped subset** (public health, epidemiology, demography, spatial econometrics — ~5–20 GB on SSD) rather than the full 700 GB multi-discipline `OpenScholar-DataStore-V3` on a spinning HDD.
+
+## Background corpus miner
+
+The resumable 36-domain miner queries OpenAlex, Europe PMC, Crossref, PubMed, arXiv, Semantic Scholar, and DOAJ:
+
+```bash
+.venv/bin/python -m layer_b_openscholar mine-corpus --daemon \
+  --delay 1.5 --cycle-sleep 1800 --cache-ttl-hours 24
+.venv/bin/python -m layer_b_openscholar corpus-health
+```
+
+Progress is checkpointed independently for each provider and topic. API response caches expire after 24 hours by default; set `--cache-ttl-hours 0` to bypass cached responses. Cycle reports distinguish new, updated, and unchanged records, and expose provider and post-processing errors. `systemd-unit` generates a user service with the same cache refresh policy.

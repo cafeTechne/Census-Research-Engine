@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import random
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+from .cache_utils import read_cache, write_cache
 
 EPMC_BASE = "https://www.ebi.ac.uk/europepmc/webservices/rest"
 USER_AGENT = "ResearchIntelligence-LayerB/0.2"
@@ -18,9 +21,11 @@ class EuropePMCClient:
         self,
         cache_dir: Optional[str | Path] = None,
         http_get: Optional[Callable[[str, Dict[str, Any], Dict[str, str]], Dict[str, Any]]] = None,
+        cache_ttl_seconds: Optional[float] = 86400.0,
     ) -> None:
         self.cache_dir = Path(cache_dir) if cache_dir is not None else None
         self._http_get = http_get
+        self.cache_ttl_seconds = cache_ttl_seconds
 
     def _cache_path(self, params: Dict[str, Any]) -> Optional[Path]:
         if self.cache_dir is None:
@@ -61,31 +66,36 @@ class EuropePMCClient:
         limit: int = 25,
         year: Optional[str] = None,
         page: int = 1,
+        cursor: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
+        """Return one result page. ``page`` is accepted for API compatibility only; use ``cursor``."""
+        return self.search_papers_cursor(query, limit=limit, year=year, cursor=cursor)[0]
+
+    def search_papers_cursor(
+        self,
+        query: str,
+        limit: int = 25,
+        year: Optional[str] = None,
+        cursor: Optional[str] = None,
+    ) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+        """Fetch one page using Europe PMC cursorMark pagination.
+
+        Returns ``(papers, next_cursor)``; ``next_cursor`` is None when the result set is
+        exhausted (nextCursorMark absent or unchanged).
+        """
         q = f"({query}) AND (PUB_YEAR:[{year.replace('-', ' TO ')}])" if year and "-" in year else query
-        # Rotate sort/open-access filters across pages so pages > 1 return distinct high-value papers
-        sort_mode = ""
-        if int(page) == 2:
-            q = f"({q}) AND OPEN_ACCESS:y"
-            sort_mode = "CITED desc"
-        elif int(page) == 3:
-            q = f"({q}) AND OPEN_ACCESS:y"
-            sort_mode = "P_PDATE_D desc"
-        elif int(page) > 3:
-            q = f"({q}) AND HAS_FT:y"
-            sort_mode = "CITED desc" if int(page) % 2 == 0 else "P_PDATE_D desc"
+        cursor_in = str(cursor) if cursor else "*"
         params: Dict[str, Any] = {
             "query": q,
             "format": "json",
             "resultType": "core",
             "pageSize": min(max(int(limit), 1), 100),
+            "cursorMark": cursor_in,
+            "sort": "P_PDATE_D desc",
         }
-        if sort_mode:
-            params["sort"] = sort_mode
         cpath = self._cache_path(params)
-        if cpath is not None and cpath.exists():
-            data = json.loads(cpath.read_text(encoding="utf-8"))
-        else:
+        data = read_cache(cpath, self.cache_ttl_seconds)
+        if data is None:
             url = f"{EPMC_BASE}/search"
             headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
             if self._http_get is not None:
@@ -98,22 +108,22 @@ class EuropePMCClient:
                 for attempt in range(3):
                     resp = requests.get(url, params=params, headers=headers, timeout=30)
                     if resp.status_code in (429, 500, 502, 503, 504) and attempt < 2:
-                        time.sleep(min(2.0 * (2 ** attempt), 20.0))
+                        time.sleep(min(20.0, 2.0 * (2 ** attempt) * random.uniform(0.9, 1.1)))
                         continue
                     resp.raise_for_status()
                     data = resp.json()
                     break
                 if data is None:
                     raise RuntimeError(f"Europe PMC request failed after retries: {url}")
-            if cpath is not None:
-                cpath.parent.mkdir(parents=True, exist_ok=True)
-                cpath.write_text(json.dumps(data, indent=2, sort_keys=True), encoding="utf-8")
+            write_cache(cpath, data)
         rows = (data.get("resultList") or {}).get("result") or []
-        return [self.normalize_record(r) for r in rows if r.get("title")]
+        nxt = data.get("nextCursorMark")
+        next_cursor = str(nxt) if nxt and str(nxt) != cursor_in else None
+        return [self.normalize_record(r) for r in rows if r.get("title")], next_cursor
 
 
 def merge_and_deduplicate(*paper_lists: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Deduplicate papers across OpenAlex / Europe PMC / S2 by normalized DOI, else normalized title."""
+    """Deduplicate cross-source records by normalized DOI, falling back to normalized title."""
     seen: set[str] = set()
     merged: List[Dict[str, Any]] = []
     for plist in paper_lists:

@@ -432,3 +432,161 @@ def did_from_changes(changes: Sequence[float], change_ses: Sequence[float], trea
     se = float(math.sqrt(s[t == 1][0] ** 2 + s[t == 0][0] ** 2))
     z = float(sps.norm.ppf(0.5 + confidence_level / 2))
     return {"estimate": est, "se": se, "ci_lower": est - z * se, "ci_upper": est + z * se}
+
+
+def doubly_robust_did(
+    frame: pd.DataFrame,
+    outcome: str,
+    treated: str,
+    treatment_period: int,
+    covariates: Sequence[str],
+    *,
+    period: str = "Year",
+    unit: str = "GEOID",
+    cluster_col: Optional[str] = None,
+    trim: float = 0.01,
+    confidence_level: float = 0.90,
+) -> Dict[str, Any]:
+    """Round 215: Sant'Anna & Zhao (2020) Doubly-Robust 2-period DiD with optional CR1 cluster SEs.
+
+    Addresses baseline compositional confounding (e.g., poverty-stratum imbalance across states) by
+    combining logistic propensity-score IPW with control-group outcome regression on ``Delta Y_i``.
+    When ``cluster_col`` is given (e.g., ``state_fips`` for state-level policy assignment across
+    counties), computes CR1 cluster-robust standard errors on the exact DR influence function with
+    ``t(G - 1)`` critical values.
+    """
+    covs = [str(c) for c in covariates]
+    if not covs:
+        raise ValueError("doubly_robust_did requires at least one baseline covariate")
+    need = [unit, period, outcome, treated, *covs] + ([cluster_col] if cluster_col else [])
+    miss = [c for c in need if c not in frame.columns]
+    if miss:
+        raise ValueError(f"missing required columns: {miss}")
+
+    f = frame[need].copy()
+    f[unit] = f[unit].astype(str)
+    f[period] = pd.to_numeric(f[period], errors="raise").astype(int)
+    f[outcome] = pd.to_numeric(f[outcome], errors="coerce")
+    f[treated] = pd.to_numeric(f[treated], errors="coerce")
+    for c in covs:
+        f[c] = pd.to_numeric(f[c], errors="coerce")
+    f = f.dropna(subset=[outcome, treated, *covs])
+
+    periods = sorted(f[period].unique())
+    if len(periods) != 2 or int(treatment_period) != periods[1]:
+        raise ValueError(
+            f"doubly_robust_did requires a 2-period panel with treatment_period == post period ({periods})"
+        )
+    t_pre, t_post = periods[0], periods[1]
+
+    pre = f[f[period] == t_pre].drop_duplicates(subset=[unit]).set_index(unit)
+    post = f[f[period] == t_post].drop_duplicates(subset=[unit]).set_index(unit)
+    common = pre.index.intersection(post.index)
+    if len(common) < 10:
+        raise ValueError(f"need at least 10 balanced units across ({t_pre}, {t_post}), got {len(common)}")
+
+    pre = pre.loc[common]
+    post = post.loc[common]
+    dy = (post[outcome] - pre[outcome]).to_numpy(float)
+    d = (post[treated].to_numpy(float) > 0).astype(float)
+    if d.sum() < 3 or (1.0 - d).sum() < 3:
+        raise ValueError("need at least 3 treated and 3 control units")
+
+    X_raw = pre[covs].to_numpy(float)
+    # Standardize covariates for numerical stability in logistic propensity fit
+    mu_x = np.mean(X_raw, axis=0)
+    sd_x = np.where(np.std(X_raw, axis=0) > 1e-12, np.std(X_raw, axis=0), 1.0)
+    Z = (X_raw - mu_x) / sd_x
+    X = np.column_stack([np.ones(len(common), dtype=float), Z])
+
+    # Logistic propensity score via L2-regularized Newton-Raphson (handles quasi-separation cleanly)
+    beta = np.zeros(X.shape[1], dtype=float)
+    reg = np.eye(X.shape[1], dtype=float) * 1e-4
+    reg[0, 0] = 0.0
+    for _ in range(30):
+        eta = np.clip(X @ beta, -25.0, 25.0)
+        p_hat = 1.0 / (1.0 + np.exp(-eta))
+        w_ir = np.maximum(p_hat * (1.0 - p_hat), 1e-9)
+        grad = X.T @ (d - p_hat) - reg @ beta
+        hess = (X.T * w_ir) @ X + reg
+        step = np.linalg.solve(hess, grad)
+        beta = beta + step
+        if float(np.max(np.abs(step))) < 1e-8:
+            break
+    p_hat = np.clip(1.0 / (1.0 + np.exp(-np.clip(X @ beta, -25.0, 25.0))), float(trim), 1.0 - float(trim))
+
+    # Control-group outcome regression m_0(X) = E[Delta Y | D = 0, X]
+    ctrl = d == 0.0
+    coef_0, *_ = np.linalg.lstsq(X[ctrl], dy[ctrl], rcond=None)
+    m0 = X @ coef_0
+
+    # Sant'Anna & Zhao (2020) normalized DR weights & influence function
+    w1 = d / float(np.mean(d))
+    odds = (1.0 - d) * (p_hat / (1.0 - p_hat))
+    w0 = odds / float(np.mean(odds))
+    psi = (w1 - w0) * (dy - m0)
+    att_dr = float(np.mean(psi))
+    naive_did = float(np.mean(dy[d == 1.0]) - np.mean(dy[ctrl]))
+
+    n = len(common)
+    centered = psi - att_dr
+    se_iid = float(np.sqrt(np.sum(centered ** 2) / (n * max(n - 1, 1))))
+
+    n_clusters: Optional[int] = None
+    if cluster_col is not None:
+        cl_codes, cl_uniq = pd.factorize(pre[cluster_col].astype(str))
+        G = int(len(cl_uniq))
+        if G < 2:
+            raise ValueError("cluster_col must have at least 2 clusters")
+        n_clusters = G
+        cl_sums = np.bincount(cl_codes, weights=centered, minlength=G)
+        var_cl = (G / float(G - 1)) * float(np.sum(cl_sums ** 2)) / float(n ** 2)
+        se = float(np.sqrt(max(var_cl, 1e-18)))
+        crit = float(sps.t.ppf(0.5 + float(confidence_level) / 2.0, df=G - 1))
+        pval = float(2.0 * sps.t.sf(abs(att_dr / se), df=G - 1)) if se > 0 else 1.0
+        se_basis = f"cr1_cluster({cluster_col}, G={G})"
+    else:
+        se = se_iid
+        crit = float(sps.norm.ppf(0.5 + float(confidence_level) / 2.0))
+        pval = float(2.0 * sps.norm.sf(abs(att_dr / se))) if se > 0 else 1.0
+        se_basis = "influence_function_hc"
+
+    # Weighted covariate balance check (standardized mean difference after IPW)
+    smd_before: Dict[str, float] = {}
+    smd_after: Dict[str, float] = {}
+    for j, cname in enumerate(covs):
+        x_j = X_raw[:, j]
+        sd_pool = float(np.sqrt(0.5 * (np.var(x_j[d == 1.0]) + np.var(x_j[ctrl]))))
+        denom = sd_pool if sd_pool > 1e-12 else 1.0
+        smd_before[cname] = round(float((np.mean(x_j[d == 1.0]) - np.mean(x_j[ctrl])) / denom), 4)
+        m1_w = float(np.sum(w1 * x_j) / np.sum(w1))
+        m0_w = float(np.sum(w0 * x_j) / np.sum(w0))
+        smd_after[cname] = round(float((m1_w - m0_w) / denom), 4)
+
+    return {
+        "ok": True,
+        "estimator": "santanna_zhao_dr_did",
+        "n_units": int(n),
+        "n_treated": int(d.sum()),
+        "n_control": int(ctrl.sum()),
+        "n_clusters": n_clusters,
+        "periods": [int(t_pre), int(t_post)],
+        "covariates": covs,
+        "att_dr": round(att_dr, 6),
+        "se": round(se, 6),
+        "se_iid": round(se_iid, 6),
+        "ci_lower": round(att_dr - crit * se, 6),
+        "ci_upper": round(att_dr + crit * se, 6),
+        "p_value": round(pval, 6),
+        "confidence_level": float(confidence_level),
+        "se_basis": se_basis,
+        "unadjusted_did": round(naive_did, 6),
+        "compositional_shift": round(att_dr - naive_did, 6),
+        "smd_before": smd_before,
+        "smd_after": smd_after,
+        "validated": False,
+        "note": (
+            "Sant'Anna & Zhao (2020) Doubly-Robust 2-period DiD combining IPW propensity balancing and "
+            "control-group outcome regression; exploratory until Monte Carlo coverage audit is archived."
+        ),
+    }

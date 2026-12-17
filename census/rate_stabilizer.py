@@ -71,7 +71,7 @@ def stabilize_rare_rates(
         shrinkage = (a0 + b0) / (a0 + b0 + n)
         lo = stats.beta.ppf(tail, post_a, post_b)
         hi = stats.beta.ppf(1.0 - tail, post_a, post_b)
-        prior_params = {"a0": round(a0, 4), "b0": round(b0, 4)}
+        prior_params = {"a0": round(float(a0), 4), "b0": round(float(b0), 4)}
 
     out = pd.DataFrame({
         geoid_col: geoids,

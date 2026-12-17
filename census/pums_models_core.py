@@ -164,22 +164,40 @@ def probit_fit(y, X, w, start=None):
 
 # ---------------------------------------------------------------- median regression
 def _median_lp(y, X, w):
-    """Exact weighted L1 regression (HiGHS linear program)."""
+    """Exact weighted L1 regression via the dual linear program (HiGHS).
+
+    The dual LP has ``k`` equality constraints (``X.T @ a = 0``) and ``n`` box-bounded variables
+    (``-w <= a <= w``), versus ``n`` constraints and ``2n + k`` variables in the primal. Negative
+    ACS replicate weights (rare raking artifacts in PUMS) are clamped to zero so the weighted L1
+    objective remains convex and bounded.
+    """
     from scipy.optimize import linprog
+    y = np.asarray(y, float)
+    X = np.asarray(X, float)
+    w = np.maximum(np.asarray(w, float), 0.0)
+    pos = w > 0
+    if not np.any(pos):
+        raise ValueError("median regression requires positive weights")
+    yp, Xp, wp = y[pos], X[pos], w[pos]
+    bounds = np.column_stack((-wp, wp))
+    r = linprog(-yp, A_eq=Xp.T, b_eq=np.zeros(Xp.shape[1]), bounds=bounds, method="highs-ds")
+    if r.success and r.eqlin is not None and r.eqlin.marginals is not None:
+        return -np.asarray(r.eqlin.marginals, float)
     from scipy.sparse import eye, hstack, csr_matrix
-    n, k = X.shape
-    A = hstack([csr_matrix(X), eye(n), -eye(n)], format="csr")
-    r = linprog(np.concatenate((np.zeros(k), w, w)), A_eq=A, b_eq=y,
-                bounds=[(None, None)]*k+[(0, None)]*(2*n), method="highs")
-    if not r.success:
+    n, k = Xp.shape
+    A = hstack([csr_matrix(Xp), eye(n), -eye(n)], format="csr")
+    rp = linprog(np.concatenate((np.zeros(k), wp, wp)), A_eq=A, b_eq=yp,
+                 bounds=[(None, None)]*k+[(0, None)]*(2*n), method="highs")
+    if not rp.success:
         raise ValueError("median regression LP failed")
-    return r.x[:k]
+    return rp.x[:k]
 
 
-def median_fit(y, X, w, start=None, max_it=2000, tol=1e-7):
+def median_fit(y, X, w, start=None, max_it=400, tol=1e-7):
     """Weighted median regression by IRLS (weights w / max(|r|, 1e-6)), as statsmodels QuantReg for q = .5;
-    the exact linear program if IRLS has not converged after ``max_it`` iterations."""
-    y = np.asarray(y, float); X = np.asarray(X, float); w = np.asarray(w, float)
+    falls back to the exact dual linear program if IRLS has not converged after ``max_it`` iterations."""
+    y = np.asarray(y, float); X = np.asarray(X, float)
+    w = np.maximum(np.asarray(w, float), 0.0)
     b = np.linalg.lstsq(X*np.sqrt(w)[:, None], y*np.sqrt(w), rcond=None)[0] if start is None else np.asarray(start, float).copy()
     for _ in range(max_it):
         r = np.abs(y-X @ b)

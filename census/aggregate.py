@@ -629,7 +629,7 @@ def _replicate_entry(
             elif op == "product":
                 est, reps = x * y, xr * yr
             else:
-                est = np.where(y != 0, x / y, np.nan)
+                est = np.where(y != 0, x / np.where(y != 0, y, 1.0), np.nan)
                 # A zero replicate denominator gives a replicate ratio of 0
                 # (VRE documentation, Example 7), as in census.replicate.
                 reps = np.where(yr != 0, xr / np.where(yr != 0, yr, 1.0), 0.0)

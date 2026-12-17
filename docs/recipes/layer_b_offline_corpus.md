@@ -7,12 +7,18 @@ Use this workflow to seed, query, and maintain the standalone Layer B (`layer_b_
 
 ## Steps
 
-1. **Seed the 5 core epidemiology/demography topics (requires network):**
+1. **Seed the core epidemiology/demography topics (requires network):**
    - `python -m layer_b_openscholar seed-domain --limit-per-query 20`
-2. **Run the one-command offline exploratory pipeline:**
+2. **Continuously mine the 36-domain corpus (seven sources):**
+   - `python -m layer_b_openscholar mine-corpus --daemon --delay 1.5 --cycle-sleep 1800 --cache-ttl-hours 24`
+   - Sources: OpenAlex, Europe PMC, Crossref, PubMed, arXiv, Semantic Scholar, and DOAJ.
+   - Check progress/errors with `python -m layer_b_openscholar corpus-health`; cursors are checkpointed per topic and source.
+   - Add `--state-file` and `--db` to keep the checkpoint beside a custom index. `--cache-ttl-hours 0` forces fresh API reads.
+   - Generate a persistent user service with `python -m layer_b_openscholar systemd-unit --out ~/.config/systemd/user/layer-b-corpus-miner.service`.
+3. **Run the one-command offline exploratory pipeline:**
    - `python -m layer_b_openscholar run-pipeline "<topic>" --geography county --method spatial_bym2 --out studies_output/layer_b_pipeline`
    - Emits `dossier.json`, `references.bib`, `hypothesis_seeds.md`, `gap_matrix.json`, `manifest_seed.json`, `manifest_seed.md`, and `bridge_report.json`.
-3. **Or drive via Layer B MCP (9 tools):**
+4. **Or drive via Layer B MCP:**
    - `local_search_literature`, `search_passages`, `build_gap_matrix`, `draft_manifest_seed`, `validate_handoff_seed`, `run_exploratory_pipeline`.
-4. **Hand off to Layer A:**
+5. **Hand off to Layer A:**
    - Follow `get_recipe("literature_to_preregistration")` to review `bridge_report.json`, verify a validated method via Layer A `list_manifest_methods`, and register a frozen Layer A manifest.

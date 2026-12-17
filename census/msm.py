@@ -56,7 +56,7 @@ def marginal_structural_model(frame: pd.DataFrame, outcome: str, first_treated: 
         raise ValueError("the panel must be balanced (every unit observed in every period)")
     if f[unit].nunique() < MIN_UNITS:
         raise ValueError(f"at least {MIN_UNITS} units are needed (validated with 51)")
-    first = pd.to_numeric(f[first_treated], errors="coerce")
+    first = pd.to_numeric(f[first_treated], errors="coerce").replace({0: np.nan, np.inf: np.nan})
     if (first <= periods[0]).any():
         raise ValueError(f"units treated in the first period ({periods[0]}) are refused: time zero must precede "
                          "treatment (drop them or start the panel earlier; Hernán and Robins chapter 22)")

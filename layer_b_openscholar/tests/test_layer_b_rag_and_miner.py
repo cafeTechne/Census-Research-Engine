@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Tests for 24-domain CorpusMiner and Tier 1 Domain Hybrid RAG (isolated Layer B)."""
+"""Tests for 36-domain CorpusMiner and Tier 1 Domain Hybrid RAG (isolated Layer B)."""
 from pathlib import Path
 
 from layer_b_openscholar.corpus_miner import DOMAIN_TOPICS, CorpusMiner, load_miner_status
@@ -98,3 +98,62 @@ def test_corpus_miner_resumable_pagination_and_hybrid_rag(tmp_path: Path):
     assert {"rag_query", "miner_status"} <= set(names)
     assert rag_query("BYM2 mortality", db_path=str(db), passages_db_path=str(pdb))["ok"] is True
     assert miner_status(db_path=str(db), state_path=str(state))["ok"] is True
+
+
+def test_miner_zero_yield_stall_detection_and_fulltext_alias(tmp_path: Path):
+    from layer_b_openscholar.daemon_ops import corpus_health_report
+    from layer_b_openscholar.fulltext_harvester import harvest_epmc_fulltext, harvest_open_access_fulltext
+
+    assert harvest_open_access_fulltext is harvest_epmc_fulltext
+    assert CorpusMiner(db_path=tmp_path / "d.sqlite", state_path=tmp_path / "ds.json").max_pages_per_topic >= 25
+
+    db = tmp_path / "index.sqlite"
+    pdb = tmp_path / "passages.sqlite"
+    state = tmp_path / "miner_state.json"
+
+    def static_oa(url, params, headers):
+        return {
+            "results": [
+                {
+                    "id": "https://openalex.org/W1",
+                    "title": "Static Paper",
+                    "publication_year": 2024,
+                    "doi": "https://doi.org/10.1000/static",
+                    "cited_by_count": 5,
+                }
+            ]
+        }
+
+    def empty_epmc(url, params, headers):
+        return {"resultList": {"result": []}}
+
+    miner = CorpusMiner(
+        db_path=db,
+        state_path=state,
+        cache_dir=tmp_path / "cache",
+        topics=DOMAIN_TOPICS[:1],
+        limit_per_query=5,
+        max_pages_per_topic=2,
+        delay_seconds=0.0,
+        cycle_sleep_seconds=0.0,
+        openalex_client=OpenAlexClient(http_get=static_oa),
+        epmc_client=EuropePMCClient(http_get=empty_epmc),
+        auto_harvest_fulltext=False,
+        auto_expand_citations=False,
+        auto_sync_vectors=False,
+        sleep_fn=lambda _: None,
+    )
+    r1 = miner.run_once()
+    assert r1["new_records"] == 1
+    assert r1["consecutive_zero_new_cycles"] == 0
+
+    for expected_zero in (1, 2, 3):
+        rk = miner.run_once()
+        assert rk["new_records"] == 0
+        assert rk["consecutive_zero_new_cycles"] == expected_zero
+
+    health = corpus_health_report(db_path=db, passages_db_path=pdb, state_path=state)
+    assert health["miner_consecutive_zero_new_cycles"] == 3
+    assert health["miner_stalled"] is True
+    assert health["ok"] is False
+    assert "0 new papers" in (health["miner_stall_warning"] or "")

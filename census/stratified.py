@@ -127,6 +127,10 @@ def additive_interaction(cases: Optional[Sequence[float]] = None, totals: Option
     PUMS: ``risks`` (81, 4) weighted cell risks (full sample then replicates)."""
     if risks is not None:
         r = np.asarray(risks, float)
+        if r.ndim != 2 or r.shape[1] != 4:
+            raise ValueError(
+                f"risks must have shape (n_replicates + 1, 4) for cells (00, 10, 01, 11), got {r.shape}"
+            )
         out = sc.reri(r[0], reps=r[1:], level=level)
         basis = "SDR replicate SE"
     else:

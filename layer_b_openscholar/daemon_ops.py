@@ -19,9 +19,10 @@ def render_systemd_unit(
     python_exe: Optional[str | Path] = None,
     db_path: Optional[str | Path] = None,
     limit_per_query: int = 25,
-    max_pages: int = 20,
+    max_pages: int = 25,
     delay: float = 1.5,
     cycle_sleep: float = 1800.0,
+    cache_ttl_hours: float = 24.0,
 ) -> str:
     """Render a reboot-persistent systemd --user service unit for the Layer B background corpus miner."""
     wd = Path(workdir).resolve()
@@ -29,7 +30,8 @@ def render_systemd_unit(
     cmd = (
         f"{py} -m layer_b_openscholar mine-corpus --daemon "
         f"--limit-per-query {int(limit_per_query)} --max-pages {int(max_pages)} "
-        f"--delay {float(delay)} --cycle-sleep {float(cycle_sleep)}"
+        f"--delay {float(delay)} --cycle-sleep {float(cycle_sleep)} "
+        f"--cache-ttl-hours {float(cache_ttl_hours)}"
     )
     if db_path:
         cmd += f' --db "{Path(db_path)}"'
@@ -77,14 +79,64 @@ def corpus_health_report(
                 top_sources[str(src)] = int(cnt)
 
     miner_state: Dict[str, Any] = {}
+    miner_state_error = None
     if spath.exists():
         try:
             miner_state = json.loads(spath.read_text(encoding="utf-8"))
-        except Exception:
+            if not isinstance(miner_state, dict):
+                raise ValueError("miner checkpoint must contain a JSON object")
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
+            miner_state_error = f"{type(exc).__name__}: {exc}"
             miner_state = {}
 
+    provider_health: Dict[str, Dict[str, Any]] = {}
+    for topic_sources in miner_state.get("source_status", {}).values():
+        if not isinstance(topic_sources, dict):
+            continue
+        for source, source_state in topic_sources.items():
+            if not isinstance(source_state, dict):
+                continue
+            summary = provider_health.setdefault(
+                source,
+                {
+                    "topics_tracked": 0,
+                    "topics_in_failure": 0,
+                    "total_errors": 0,
+                    "last_success_utc": None,
+                    "last_error": None,
+                },
+            )
+            summary["topics_tracked"] += 1
+            summary["topics_in_failure"] += int(int(source_state.get("consecutive_failures", 0)) > 0)
+            summary["total_errors"] += int(source_state.get("total_errors", 0))
+            last_success = source_state.get("last_success_utc")
+            if last_success and (
+                summary["last_success_utc"] is None or last_success > summary["last_success_utc"]
+            ):
+                summary["last_success_utc"] = last_success
+            if source_state.get("last_error"):
+                summary["last_error"] = source_state["last_error"]
+
+    last_cycle = miner_state.get("last_cycle", {})
+    if not isinstance(last_cycle, dict):
+        last_cycle = {}
+    source_errors = last_cycle.get("source_errors", {})
+    postprocess_errors = last_cycle.get("postprocess_errors", {})
+    cycle_has_errors = (
+        int(last_cycle.get("topic_errors", 0)) > 0
+        or (isinstance(source_errors, dict) and any(int(value) > 0 for value in source_errors.values()))
+        or (isinstance(postprocess_errors, dict) and bool(postprocess_errors))
+    )
+    consecutive_zero_new = int(miner_state.get("consecutive_zero_new_cycles", 0))
+    miner_stalled = consecutive_zero_new >= 3
+    miner_ok = (
+        miner_state_error is None
+        and not miner_stalled
+        and (not last_cycle or (bool(last_cycle.get("completed")) and not cycle_has_errors))
+    )
+
     return {
-        "ok": True,
+        "ok": miner_ok,
         "status": "exploratory_hypothesis_seed",
         "domain_topics_configured": len(DOMAIN_TOPICS),
         "literature_index": {
@@ -101,4 +153,14 @@ def corpus_health_report(
         "miner_last_topic": miner_state.get("last_topic_id"),
         "miner_last_run_utc": miner_state.get("last_run_utc"),
         "miner_errors_count": int(miner_state.get("errors_count", 0)),
+        "miner_consecutive_zero_new_cycles": consecutive_zero_new,
+        "miner_stalled": miner_stalled,
+        "miner_stall_warning": (
+            f"Miner yielded 0 new papers for {consecutive_zero_new} consecutive cycles; expand queries or max_pages."
+            if miner_stalled else None
+        ),
+        "miner_last_cycle": last_cycle,
+        "miner_last_error": miner_state.get("last_error") or miner_state.get("last_topic_error"),
+        "miner_state_error": miner_state_error,
+        "miner_provider_health": provider_health,
     }

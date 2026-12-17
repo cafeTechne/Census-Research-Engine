@@ -15,11 +15,15 @@ import pandas as pd
 from census.variance import REPLICATE_COUNT, Z90
 
 
-def _norm_share(arr: np.ndarray) -> np.ndarray:
+def _norm_share(arr: np.ndarray, *, is_percent: Optional[bool] = None) -> np.ndarray:
     finite = arr[np.isfinite(arr)]
     if finite.size == 0:
         return arr
-    if float(np.nanmax(finite)) > 1.5:
+    mx = float(np.nanmax(finite))
+    if mx > 100.5:
+        raise ValueError(f"share column appears to contain raw counts (max={mx:.2f} > 100); pass 0-1 or 0-100 shares")
+    use_pct = (mx > 1.5) if is_percent is None else bool(is_percent)
+    if use_pct:
         return np.clip(arr / 100.0, 0.0, 1.0)
     return np.clip(arr, 0.0, 1.0)
 
@@ -41,6 +45,7 @@ def hard_to_count_outreach_screen(
     id_col: str = "geoid",
     weights: Tuple[float, float, float, float, float] = (0.25, 0.15, 0.20, 0.20, 0.20),
     cv_threshold: float = 0.30,
+    percent: Optional[bool] = None,
 ) -> Dict[str, Any]:
     """Rank small areas for Census & civic-outreach resource allocation with SDR SEs."""
     req = [population_col, renter_col, multi_unit_col, lep_col, poverty_col, no_broadband_col]
@@ -63,13 +68,22 @@ def hard_to_count_outreach_screen(
 
     pop = df[population_col].to_numpy(dtype=float, copy=True)
     share_cols = [renter_col, multi_unit_col, lep_col, poverty_col, no_broadband_col]
-    arrs = [_norm_share(df[c].to_numpy(dtype=float, copy=True)) for c in share_cols]
+    raw_arrs = [df[c].to_numpy(dtype=float, copy=True) for c in share_cols]
+    if percent is None:
+        joint_max = max(
+            (float(np.nanmax(a[np.isfinite(a)])) for a in raw_arrs if np.isfinite(a).any()),
+            default=0.0,
+        )
+        is_pct = joint_max > 1.5
+    else:
+        is_pct = bool(percent)
+    arrs = [_norm_share(a, is_percent=is_pct) for a in raw_arrs]
     score = 100.0 * sum(w * a for w, a in zip(ws, arrs))
 
     rep_map = {c: _rep_cols(df, c) for c in share_cols}
     if all(rep_map.values()):
         r_score = 100.0 * sum(
-            w * _norm_share(df[rep_map[c]].to_numpy(dtype=float, copy=True))  # type: ignore[index]
+            w * _norm_share(df[rep_map[c]].to_numpy(dtype=float, copy=True), is_percent=is_pct)  # type: ignore[index]
             for w, c in zip(ws, share_cols)
         )
         diff = r_score - score[:, None]
@@ -79,7 +93,7 @@ def hard_to_count_outreach_screen(
         score_se = np.full(len(df), np.nan, dtype=float)
         se_method = "none"
 
-    cv = np.where((score > 0) & np.isfinite(score_se), score_se / score, np.nan)
+    cv = np.where((score > 0) & np.isfinite(score_se), score_se / np.where(score > 0, score, 1.0), np.nan)
     cv_unreliable = np.where(np.isfinite(cv), cv > float(cv_threshold), False)
     tiers = [
         "hardest_to_count" if v >= 40.0 else ("moderately_htc" if v >= 25.0 else "standard")

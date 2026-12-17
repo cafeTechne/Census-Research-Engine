@@ -76,11 +76,15 @@ def two_step_floating_catchment(
 
     # Step 1: supply-to-weighted-demand ratio R_j
     denom_j = W.T @ pop
-    R_j = np.where(denom_j > 0, supply / denom_j, 0.0)
+    R_j = np.where(denom_j > 0, supply / np.where(denom_j > 0, denom_j, 1.0), 0.0)
 
     # Step 2: demand area accessibility A_i
     A_i = (W @ R_j) * float(rate_multiplier)
-    nearest_km = np.min(dist, axis=1)
+    pos_supply = supply > 0
+    if np.any(pos_supply):
+        nearest_km = np.min(dist[:, pos_supply], axis=1)
+    else:
+        nearest_km = np.full(len(dem), np.inf, dtype=float)
 
     out = pd.DataFrame({
         geoid_col: dem[geoid_col].astype(str).to_numpy(),

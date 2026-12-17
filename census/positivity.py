@@ -22,14 +22,30 @@ VALIDATED = {"stabilized": False, "truncated": True, "overlap": True, "g_formula
 LIMITED = .05  # share of propensities outside [.05, .95] above which IPW failed validation
 
 
+def _to_py(obj: Any) -> Any:
+    if isinstance(obj, np.floating):
+        return float(obj)
+    if isinstance(obj, np.integer):
+        return int(obj)
+    if isinstance(obj, np.bool_):
+        return bool(obj)
+    if isinstance(obj, dict):
+        return {k: _to_py(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_to_py(v) for v in obj]
+    if isinstance(obj, tuple):
+        return tuple(_to_py(v) for v in obj)
+    return obj
+
+
 def diagnose(T, Z) -> Dict[str, Any]:
     """Propensity diagnostics with stabilized weights (always reported by estimate_effect)."""
     T = np.asarray(T, float)
     _, e = pc.propensity(T, Z)
     w = np.where(T == 1, T.mean()/e, (1-T.mean())/(1-e))
     d = pc.diagnostics(T, Z, e, w)
-    d["limited_overlap"] = d["share_outside"] >= LIMITED
-    return d
+    d["limited_overlap"] = bool(d["share_outside"] >= LIMITED)
+    return _to_py(d)
 
 
 def weighted(y, T, Z, weights: str) -> Dict[str, Any]:
@@ -37,7 +53,7 @@ def weighted(y, T, Z, weights: str) -> Dict[str, Any]:
     est, e, w = pc.weighted_effect(y, T, Z, weights)
     g = pc.g_formula(y, T, Z)
     d = pc.diagnostics(T, Z, e, w)
-    d["limited_overlap"] = d["share_outside"] >= LIMITED
+    d["limited_overlap"] = bool(d["share_outside"] >= LIMITED)
     notes = []
     if weights == "overlap":
         notes.append("Overlap weights estimate the effect in the overlap population (areas that could plausibly have "
@@ -51,5 +67,5 @@ def weighted(y, T, Z, weights: str) -> Dict[str, Any]:
         notes.append("IP weighting and the g-formula disagree by more than the sum of their SEs: the propensity or "
                      "outcome model is likely misspecified (Hernán and Robins 13.5).")
     validated = VALIDATED[weights]
-    return dict(kind="treatment", method=f"ipw_{weights}", ate=est, g_formula=g, agreement=agree, positivity=d,
-                validated=validated, notes=notes, audit=AUDIT)
+    return _to_py(dict(kind="treatment", method=f"ipw_{weights}", ate=est, g_formula=g, agreement=agree, positivity=d,
+                       validated=validated, notes=notes, audit=AUDIT))

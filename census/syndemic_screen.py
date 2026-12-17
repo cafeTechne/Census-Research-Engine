@@ -43,7 +43,14 @@ def syndemic_cooccurrence_screen(
     for i in range(len(cols)):
         for j in range(i + 1, len(cols)):
             c1, c2 = cols[i], cols[j]
-            rho, p = stats.spearmanr(df[c1].to_numpy(float), df[c2].to_numpy(float))
+            v1 = df[c1].to_numpy(float)
+            v2 = df[c2].to_numpy(float)
+            if np.all(v1 == v1[0]) or np.all(v2 == v2[0]):
+                rho, p = 0.0, 1.0
+            else:
+                rho, p = stats.spearmanr(v1, v2)
+                if not np.isfinite(rho) or not np.isfinite(p):
+                    rho, p = 0.0, 1.0
             pairs.append({
                 "outcome_a": c1,
                 "outcome_b": c2,

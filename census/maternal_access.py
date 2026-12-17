@@ -134,7 +134,7 @@ def maternal_care_desert_screen(
         else:
             score_se = np.full(len(df), np.nan, dtype=float)
 
-    cv = np.where((score > 0) & np.isfinite(score_se), score_se / score, np.nan)
+    cv = np.where((score > 0) & np.isfinite(score_se), score_se / np.where(score > 0, score, 1.0), np.nan)
     cv_unreliable = np.where(np.isfinite(cv), cv > float(cv_threshold), False)
 
     # Access tier classification

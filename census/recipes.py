@@ -47,6 +47,17 @@ RECIPES: Dict[str, str] = {
     "sae_temporal_pooling": "Multi-release county arcsine and Rao-Yu temporal Fay-Herriot small-area estimation with MSE reduction checks (Round 153)",
     "layer_b_offline_corpus": "Seed, query, and run the offline Layer B SSD FTS5 literature and handoff pipeline (Round 153)",
     "domain_hybrid_rag": "Query the 36-domain Layer B SSD corpus + local passages via citation-grounded Hybrid RAG and manage the background miner (Round 164)",
+    "spatial_access_and_deserts": "HRSA primary-care/dental/behavioral-health care desert screening, E2SFCA spatial accessibility, and telehealth dual gaps (Round 216)",
+    "spatial_spillover_and_scpc": "SLX direct vs. neighbor spatial spillover decomposition, Müller-Watson SCPC spatial-correlation-robust inference, and Conley HAC (Round 216)",
+    "cost_of_living_and_real_poverty": "BEA RPP real purchasing-power inequality (All-Items vs. Housing RPP) and Foster-Greer-Thorbecke P0/P1/P2 poverty severity (Round 216)",
+    "syndemic_and_ej_cumulative_burden": "BY-FDR multi-outcome syndemic co-occurrence, CalEnviroScreen-style EJ cumulative burden, and validated Kulldorff spatial scan (Round 216)",
+    "surveillance_and_hotspot_trajectories": "Marshall Empirical-Bayes rare-rate stabilization, two-window hotspot persistence, and validated CDC aberration detection (Round 216)",
+    "pums_to_equity_screens_sdr": "Vectorized 80-replicate ACS PUMS-to-area SDR aggregation into equity screens and exact continuous-POVPIP FGT severity (Round 216)",
+    "replication_and_disparity_audit": "End-to-end empirical replication and controlled disparity calibration across Layer B and Layer A (Round 216)",
+    "causal_inference_triangulation": "Triangulate AIPW, overlap weighting, 4-NN matching, RDD, 2SLS/Anderson-Rubin IV, mediation, and E-value/misclassification bias analysis (Round 219)",
+    "multilevel_and_ecological_fallacy": "Three-level tract-county-state variance decomposition, PUMS ecological fallacy audit, MAUP rezoning sensitivity, and spatial block CV (Round 219)",
+    "pums_inequality_and_decomposition": "Multi-group PUMS Gini/Atkinson inequality, Oaxaca-Blinder wage decomposition, Kitagawa rate-composition decomposition, and WHO HEAT monitoring (Round 219)",
+    "meta_analysis_and_designation_audit": "Truncated HKSJ random-effects meta-analysis & meta-regression, TOST equivalence, power/MDE, Fay-Herriot federal designations, and Holm benchmark triage (Round 219)",
 }
 
 RecipeName = Literal[
@@ -54,6 +65,11 @@ RecipeName = Literal[
     "decennial_counts", "external_health_outcome", "health_inequality", "segregation", "group_comparison", "pums_tests", "rank_methods", "rank_areas", "composite_index", "agreement", "combine_estimates", "causal", "context_covariates", "replications", "policy_change", "custom_geographies", "dollars", "spatial_patterns", "cross_release", "reporting", "confounding",
     "literature_to_preregistration", "publication_verification", "spatial_mortality_qba",
     "pums_inequality_ecologic", "sae_temporal_pooling", "layer_b_offline_corpus", "domain_hybrid_rag",
+    "spatial_access_and_deserts", "spatial_spillover_and_scpc", "cost_of_living_and_real_poverty",
+    "syndemic_and_ej_cumulative_burden", "surveillance_and_hotspot_trajectories", "pums_to_equity_screens_sdr",
+    "replication_and_disparity_audit",
+    "causal_inference_triangulation", "multilevel_and_ecological_fallacy",
+    "pums_inequality_and_decomposition", "meta_analysis_and_designation_audit",
 ]
 
 

@@ -5,9 +5,12 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import random
 import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
+
+from .cache_utils import read_cache, write_cache
 
 S2_BASE = "https://api.semanticscholar.org/graph/v1"
 OPENALEX_BASE = "https://api.openalex.org"
@@ -33,12 +36,14 @@ class OpenAlexClient:
         mailto: Optional[str] = None,
         api_key: Optional[str] = None,
         max_retries: int = 3,
+        cache_ttl_seconds: Optional[float] = 86400.0,
     ) -> None:
         self.cache_dir = Path(cache_dir) if cache_dir is not None else None
         self._http_get = http_get
         self.mailto = mailto if mailto is not None else os.environ.get("OPENALEX_MAILTO", "").strip()
         self.api_key = api_key if api_key is not None else os.environ.get("OPENALEX_API_KEY", "").strip()
         self.max_retries = max(int(max_retries), 1)
+        self.cache_ttl_seconds = cache_ttl_seconds
 
     def _headers(self) -> Dict[str, str]:
         ua = f"{USER_AGENT} (mailto:{self.mailto})" if self.mailto else USER_AGENT
@@ -89,9 +94,8 @@ class OpenAlexClient:
         if self.api_key:
             params["api_key"] = self.api_key
         cpath = self._cache_path(params)
-        if cpath is not None and cpath.exists():
-            data = json.loads(cpath.read_text(encoding="utf-8"))
-        else:
+        data = read_cache(cpath, self.cache_ttl_seconds)
+        if data is None:
             url = f"{OPENALEX_BASE}/works"
             headers = self._headers()
             if self._http_get is not None:
@@ -108,16 +112,14 @@ class OpenAlexClient:
                             sleep_s = float(retry_after) if retry_after else 2.0 * (2 ** attempt)
                         except ValueError:
                             sleep_s = 2.0 * (2 ** attempt)
-                        time.sleep(min(max(sleep_s, 0.5), 30.0))
+                        time.sleep(min(30.0, max(0.5, sleep_s) * random.uniform(0.9, 1.1)))
                         continue
                     resp.raise_for_status()
                     data = resp.json()
                     break
                 if data is None:
                     raise RuntimeError(f"OpenAlex request failed after {self.max_retries} retries: {url}")
-            if cpath is not None:
-                cpath.parent.mkdir(parents=True, exist_ok=True)
-                cpath.write_text(json.dumps(data, indent=2, sort_keys=True), encoding="utf-8")
+            write_cache(cpath, data)
         return [self.normalize_work(w) for w in (data.get("results") or []) if w.get("title")]
 
 
@@ -130,11 +132,13 @@ class SemanticScholarClient:
         cache_dir: Optional[str | Path] = None,
         http_get: Optional[Callable[[str, Dict[str, Any], Dict[str, str]], Dict[str, Any]]] = None,
         max_retries: int = 3,
+        cache_ttl_seconds: Optional[float] = 86400.0,
     ) -> None:
         self.api_key = api_key if api_key is not None else os.environ.get("S2_API_KEY", "")
         self.cache_dir = Path(cache_dir) if cache_dir is not None else None
         self._http_get = http_get
-        self.max_retries = max_retries
+        self.max_retries = max(int(max_retries), 1)
+        self.cache_ttl_seconds = cache_ttl_seconds
 
     def _headers(self) -> Dict[str, str]:
         h = {"User-Agent": USER_AGENT, "Accept": "application/json"}
@@ -152,8 +156,9 @@ class SemanticScholarClient:
 
     def _get(self, endpoint: str, params: Dict[str, Any]) -> Dict[str, Any]:
         cpath = self._cache_path(endpoint, params)
-        if cpath is not None and cpath.exists():
-            return json.loads(cpath.read_text(encoding="utf-8"))
+        payload = read_cache(cpath, self.cache_ttl_seconds)
+        if payload is not None:
+            return payload
 
         url = f"{S2_BASE}/{endpoint.lstrip('/')}"
         headers = self._headers()
@@ -165,8 +170,13 @@ class SemanticScholarClient:
             payload = None
             for attempt in range(self.max_retries):
                 resp = requests.get(url, params=params, headers=headers, timeout=30)
-                if resp.status_code == 429 and attempt + 1 < self.max_retries:
-                    time.sleep(1.5 * (attempt + 1))
+                if resp.status_code in (429, 500, 502, 503, 504) and attempt + 1 < self.max_retries:
+                    retry_after = resp.headers.get("Retry-After")
+                    try:
+                        sleep_s = float(retry_after) if retry_after else 1.5 * (attempt + 1)
+                    except ValueError:
+                        sleep_s = 1.5 * (attempt + 1)
+                    time.sleep(min(30.0, max(0.5, sleep_s) * random.uniform(0.9, 1.1)))
                     continue
                 resp.raise_for_status()
                 payload = resp.json()
@@ -174,9 +184,7 @@ class SemanticScholarClient:
             if payload is None:
                 raise RuntimeError(f"Semantic Scholar request failed after {self.max_retries} retries: {url}")
 
-        if cpath is not None:
-            cpath.parent.mkdir(parents=True, exist_ok=True)
-            cpath.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
+        write_cache(cpath, payload)
         return payload
 
     @staticmethod
@@ -197,8 +205,20 @@ class SemanticScholarClient:
             "openAccessPdf": (raw.get("openAccessPdf") or {}).get("url") or "",
         }
 
-    def search_papers(self, query: str, limit: int = 25, year: Optional[str] = None) -> List[Dict[str, Any]]:
-        params: Dict[str, Any] = {"query": query, "limit": min(max(int(limit), 1), 100), "fields": DEFAULT_FIELDS}
+    def search_papers(
+        self,
+        query: str,
+        limit: int = 25,
+        year: Optional[str] = None,
+        page: int = 1,
+    ) -> List[Dict[str, Any]]:
+        page_size = min(max(int(limit), 1), 100)
+        params: Dict[str, Any] = {
+            "query": query,
+            "limit": page_size,
+            "offset": max(int(page) - 1, 0) * page_size,
+            "fields": DEFAULT_FIELDS,
+        }
         if year:
             params["year"] = year
         data = self._get("paper/search", params)

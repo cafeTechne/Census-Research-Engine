@@ -21,16 +21,16 @@ from scipy import stats
 def _row_standardized_lag(values: np.ndarray, edges: Sequence[Tuple[int, int]]) -> Tuple[np.ndarray, np.ndarray]:
     """Compute row-standardized neighbor mean (WX)_i and boolean mask of areas with >= 1 neighbor."""
     n = len(values)
-    adj = [[] for _ in range(n)]
+    adj: list[set[int]] = [set() for _ in range(n)]
     for a, b in edges:
         if 0 <= a < n and 0 <= b < n and a != b:
-            adj[a].append(b)
-            adj[b].append(a)
+            adj[a].add(b)
+            adj[b].add(a)
     lag = np.zeros(n, dtype=float)
     has_nbr = np.zeros(n, dtype=bool)
     for i in range(n):
         if adj[i]:
-            lag[i] = float(np.mean(values[adj[i]]))
+            lag[i] = float(np.mean(values[sorted(adj[i])]))
             has_nbr[i] = True
         else:
             lag[i] = float(np.mean(values))  # isolated island centered at global mean
@@ -55,6 +55,8 @@ def spatial_spillover_decomposition(
         raise ValueError("outcome and exposure must be complete and finite (aligned with 0-based edges)")
 
     wx, has_nbr = _row_standardized_lag(x, edges)
+    if not has_nbr.any():
+        raise ValueError("spatial_spillover_decomposition requires at least one valid spatial edge")
     X_dict: Dict[str, Any] = {
         "const": np.ones(n, dtype=float),
         "direct_x": x,

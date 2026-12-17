@@ -62,7 +62,12 @@ def disease_map(frame: pd.DataFrame, observed: str, expected: str, edges: Sequen
     fit = _fit_with_missing(y, E, X, eigen, method=method, grid=grid)[method]
     p = dm.exceedance(fit, threshold)
     missing = ~np.isfinite(y)
-    out = pd.DataFrame({"GEOID": frame.GEOID.astype(str).to_numpy(), "expected": E, "relative_risk": fit["rr"],
+    geoids = (
+        frame["GEOID"].astype(str).to_numpy()
+        if "GEOID" in frame.columns
+        else (frame["geoid"].astype(str).to_numpy() if "geoid" in frame.columns else frame.index.astype(str).to_numpy())
+    )
+    out = pd.DataFrame({"GEOID": geoids, "expected": E, "relative_risk": fit["rr"],
                         "ci_lower": fit["lower"], "ci_upper": fit["upper"], "p_exceed": p,
                         "count_used": ~missing})
     med_e = float(np.median(E))
@@ -197,8 +202,13 @@ def disease_map_cv(
     q_hi = stats.poisson.ppf(0.95, np.maximum(E_v * pred_hi[valid], 1e-9))
     cov_90 = float(np.mean((y_v >= q_lo) & (y_v <= q_hi)))
 
+    geoids_cv = (
+        frame["GEOID"].astype(str).to_numpy()
+        if "GEOID" in frame.columns
+        else (frame["geoid"].astype(str).to_numpy() if "geoid" in frame.columns else frame.index.astype(str).to_numpy())
+    )
     pred_df = pd.DataFrame({
-        "GEOID": frame["GEOID"].astype(str).to_numpy(),
+        "GEOID": geoids_cv,
         "fold": folds,
         "expected": E_all,
         "pred_rr": pred_rr,

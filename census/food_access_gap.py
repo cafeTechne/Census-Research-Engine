@@ -49,7 +49,8 @@ def snap_participation_gap(
     elig_pct = np.clip(e_raw * sf_e, 0.0, 100.0)
 
     gap_pp = elig_pct - snap_pct
-    uptake_ratio = np.where(elig_pct > 1e-6, snap_pct / elig_pct, np.nan)
+    elig_safe = np.where(elig_pct > 1e-6, elig_pct, 1.0)
+    uptake_ratio = np.where(elig_pct > 1e-6, snap_pct / elig_safe, np.nan)
 
     se_s = np.maximum(df[snap_se_col].fillna(0.0).to_numpy(float) * sf_s, 0.0) if snap_se_col else np.zeros(len(df))
     se_e = np.maximum(df[eligible_se_col].fillna(0.0).to_numpy(float) * sf_e, 0.0) if eligible_se_col else np.zeros(len(df))

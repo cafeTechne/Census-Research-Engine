@@ -15,11 +15,15 @@ import pandas as pd
 from census.variance import REPLICATE_COUNT, Z90
 
 
-def _norm_share(arr: np.ndarray) -> np.ndarray:
+def _norm_share(arr: np.ndarray, *, is_percent: Optional[bool] = None) -> np.ndarray:
     finite = arr[np.isfinite(arr)]
     if finite.size == 0:
         return arr
-    if float(np.nanmax(finite)) > 1.5:
+    mx = float(np.nanmax(finite))
+    if mx > 100.5:
+        raise ValueError(f"share column appears to contain raw counts (max={mx:.2f} > 100); pass 0-1 or 0-100 shares")
+    use_pct = (mx > 1.5) if is_percent is None else bool(is_percent)
+    if use_pct:
         return np.clip(arr / 100.0, 0.0, 1.0)
     return np.clip(arr, 0.0, 1.0)
 
@@ -39,6 +43,7 @@ def essential_workforce_exposure_screen(
     id_col: str = "geoid",
     weights: Tuple[float, float, float] = (0.45, 0.30, 0.25),
     cv_threshold: float = 0.30,
+    percent: Optional[bool] = None,
 ) -> Dict[str, Any]:
     """Rank small areas by occupational & household-crowding exposure risk with SDR SEs."""
     req = [workforce_pop_col, high_exposure_share_col, uninsured_col, crowding_col]
@@ -61,9 +66,20 @@ def essential_workforce_exposure_screen(
     w_exp, w_unins, w_crowd = w_exp / s, w_unins / s, w_crowd / s
 
     wpop = df[workforce_pop_col].to_numpy(dtype=float, copy=True)
-    hexp = _norm_share(df[high_exposure_share_col].to_numpy(dtype=float, copy=True))
-    unins = _norm_share(df[uninsured_col].to_numpy(dtype=float, copy=True))
-    crowd = _norm_share(df[crowding_col].to_numpy(dtype=float, copy=True))
+    raw_hexp = df[high_exposure_share_col].to_numpy(dtype=float, copy=True)
+    raw_unins = df[uninsured_col].to_numpy(dtype=float, copy=True)
+    raw_crowd = df[crowding_col].to_numpy(dtype=float, copy=True)
+    if percent is None:
+        joint_max = max(
+            (float(np.nanmax(a[np.isfinite(a)])) for a in (raw_hexp, raw_unins, raw_crowd) if np.isfinite(a).any()),
+            default=0.0,
+        )
+        is_pct = joint_max > 1.5
+    else:
+        is_pct = bool(percent)
+    hexp = _norm_share(raw_hexp, is_percent=is_pct)
+    unins = _norm_share(raw_unins, is_percent=is_pct)
+    crowd = _norm_share(raw_crowd, is_percent=is_pct)
 
     score = 100.0 * (w_exp * hexp + w_unins * unins + w_crowd * crowd)
     est_exposed_workers = wpop * hexp
@@ -72,9 +88,9 @@ def essential_workforce_exposure_screen(
     r_unins = _rep_cols(df, uninsured_col)
     r_crowd = _rep_cols(df, crowding_col)
     if r_hexp and r_unins and r_crowd:
-        m_hexp = _norm_share(df[r_hexp].to_numpy(dtype=float, copy=True))
-        m_unins = _norm_share(df[r_unins].to_numpy(dtype=float, copy=True))
-        m_crowd = _norm_share(df[r_crowd].to_numpy(dtype=float, copy=True))
+        m_hexp = _norm_share(df[r_hexp].to_numpy(dtype=float, copy=True), is_percent=is_pct)
+        m_unins = _norm_share(df[r_unins].to_numpy(dtype=float, copy=True), is_percent=is_pct)
+        m_crowd = _norm_share(df[r_crowd].to_numpy(dtype=float, copy=True), is_percent=is_pct)
         r_score = 100.0 * (w_exp * m_hexp + w_unins * m_unins + w_crowd * m_crowd)
         diff = r_score - score[:, None]
         score_se = np.sqrt(np.maximum((4.0 / float(REPLICATE_COUNT)) * np.sum(diff * diff, axis=1), 0.0))
@@ -83,7 +99,7 @@ def essential_workforce_exposure_screen(
         score_se = np.full(len(df), np.nan, dtype=float)
         se_method = "none"
 
-    cv = np.where((score > 0) & np.isfinite(score_se), score_se / score, np.nan)
+    cv = np.where((score > 0) & np.isfinite(score_se), score_se / np.where(score > 0, score, 1.0), np.nan)
     cv_unreliable = np.where(np.isfinite(cv), cv > float(cv_threshold), False)
     high_risk = score >= 35.0
 

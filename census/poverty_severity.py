@@ -49,7 +49,7 @@ def fgt_poverty_severity(
         p0 = poor / t
         p1 = (0.75 * a + 0.25 * b) / t
         p2 = ((0.75 ** 2) * a + (0.25 ** 2) * b) / t
-        deep = np.where(poor > 0, a / poor, 0.0)
+        deep = np.where(poor > 0, a / np.where(poor > 0, poor, 1.0), 0.0)
         return p0, p1, p2, deep
 
     p0, p1, p2, deep = _calc(tot, u50, u99)

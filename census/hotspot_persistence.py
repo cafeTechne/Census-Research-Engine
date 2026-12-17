@@ -66,7 +66,7 @@ def classify_hotspot_persistence(
         rr1 = pd.to_numeric(m[f"{rr_col}_t1"], errors="coerce").to_numpy(float)
         out["rr_t0"] = np.round(rr0, 4)
         out["rr_t1"] = np.round(rr1, 4)
-        out["rr_ratio_t1_over_t0"] = np.round(np.where(rr0 > 1e-12, rr1 / rr0, np.nan), 4)
+        out["rr_ratio_t1_over_t0"] = np.round(np.where(rr0 > 1e-12, rr1 / np.where(rr0 > 1e-12, rr0, 1.0), np.nan), 4)
 
     counts = {k: int((status == k).sum()) for k in ("persistent_hotspot", "emerging_hotspot", "improving", "stable_low")}
     emerging = out[out["trajectory"] == "emerging_hotspot"].sort_values("delta_p_exceed", ascending=False)

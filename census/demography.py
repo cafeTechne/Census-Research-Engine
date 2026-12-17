@@ -43,15 +43,20 @@ def age_quality_pums(df: pd.DataFrame, age: str = "AGEP", sex: str = "SEX", weig
         s = pd.Series(w, index=df.index).groupby(df[age].astype(int)).sum().to_dict()
         m = pd.Series(np.where(df[sex].astype(int) == 1, w, 0), index=df.index).groupby(df[age].astype(int)).sum().to_dict()
         f = pd.Series(np.where(df[sex].astype(int) == 2, w, 0), index=df.index).groupby(df[age].astype(int)).sum().to_dict()
-        un = dc.un_accuracy(_five_year(m), _five_year(f))["index"]
+        m5, f5 = _five_year(m), _five_year(f)
+        un = dc.un_accuracy(m5, f5)["index"] if (min(m5) > 0 and min(f5) > 0) else np.nan
         return np.array([dc.whipple(s), dc.myers(s), un])
     full = compute(df[weight].to_numpy(float))
     R = np.array([compute(df[c].to_numpy(float)) for c in reps]) if all(c in df for c in reps) else None
     se = np.sqrt(4/80*np.sum((R-full)**2, 0)) if R is not None else np.full(3, np.nan)
+    notes = ["PUMS ages are top-coded and partly allocated; heaping in survey ages is usually small. Replicate "
+             "SEs (SDR)."]
+    if np.isnan(full[2]):
+        notes.append("UN age-sex accuracy index omitted (requires positive male and female counts in all 5-year "
+                     "age bands 0-4 through 70-74).")
     return dict(whipple=float(full[0]), whipple_se=float(se[0]), myers=float(full[1]), myers_se=float(se[1]),
                 un_age_sex_accuracy=float(full[2]), un_se=float(se[2]),
-                notes=["PUMS ages are top-coded and partly allocated; heaping in survey ages is usually small. Replicate "
-                       "SEs (SDR)."])
+                notes=notes)
 
 
 def _wonder_bands(path: str) -> pd.DataFrame:

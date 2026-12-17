@@ -1,52 +1,44 @@
-# Empirical Replication & Engine Calibration Synthesis (4-Hour Autonomous Sprint)
+# Empirical Replication & Layer A Stress-Test Calibration Synthesis (178 Studies)
 
-- **Window:** `2026-11-28 10:15 EST` → `2026-11-28 14:15 EST` (**16 iterations**)
-- **Searchable Calibration RAG DB:** `results/replication_calibration/replication_ledger.sqlite` (SQLite + FTS5, managed via `layer_b_openscholar/replication_ledger.py` and exposed via Layer B MCP tools `search_replications` & `replication_summary` — **31** Layer B MCP tools, strictly zero `census/` imports).
-- **Totals:** **`26/26` published studies calibrated** (`5` pre-downloaded Tier-1 PMC full texts + `7` autonomously harvested Tier-2 Europe PMC full-text XMLs + `14` national ACS/PUMS/CHR/USALEEP/BEA-RPP Layer A stress-test benchmarks), **`33` quantitative replications**, and **`38` disparity-diagnosis sensitivity experiments**.
-- **Repository State:** Uncommitted in the working tree on top of `v0.208.0` (`3d8d69d`). Zero `git commit`, `git tag`, or `git push` commands executed. Zero raw sub-national counts `1–9` emitted.
-
----
-
-## 1. Master Calibration Scorecard (14 Published Studies)
-
-| Study ID | Published Paper (Full Text / Source) | Key Published Target | Initial Layer A Replicated | Calibrated After Disparity Diagnosis | Primary Disparity Mechanism |
-|---|---|---:|---:|---:|---|
-| **REP-01** | AHA 2025 (`PMC12256702`) — Stroke, Diabetes & CVD AADR | Stroke `39.5`, Diab `24.1`, CVD `224.3` | `38.70` (`-2.0%`), `23.47` (`-2.6%`), `166.86` (`-25.6%`) | Stroke **`39.36`** (`-0.35%`), Diab **`24.39`** (`+1.2%`), Heart+Stroke **`205.56`** (`-8.4%`) | 5-yr pooling vs. 2022 upward trend + ICD-10 `I00–I99` vs. Diseases of the Heart scope |
-| **REP-02** | Hill-Briggs et al. 2021 (`PMC7783927`) — SDOH & Diabetes | Mort Inc `2.0`, Edu `2.0`, Prev `2.004` | `2.147`, `2.014`, `1.439` | `2013–17` Mort **`1.975`** (`-1.2%`), Edu **`2.014`** (`+0.7%`), Prev D1/D10 **`1.559`** | Pre-COVID vintage widening + county-vs-individual ecologic attenuation (`~22%`) |
-| **REP-03** | Chang et al. 2021 (`PMC8209855`) — Telehealth & Digital Divide | SVI ratio `1.341`; Deserts `24.0M` | `2.481`; `34.19M` | Unweighted **`2.260`**; Rural/Desert **`7.64M` / `10.91M`** | Clinic binary ceiling saturation vs. household ACS + FCC availability vs. ACS affordability (`~26.5M` metro) |
-| **REP-04** | Nicholas et al. 2015 (`PMC3950900`) — SES & Kidney Disease | Low-SES RR `~2.0` | `2.084` (`2018–22`) | `2013–17` **`2.079`**, Age65-invariant ($p_{\text{int}}=0.87$), Manski `[16.03, 16.38]` | Verified robust to `%65+` confounding and `20.15%` county suppression (`1.41%` pop) |
-| **REP-05** | O'Neill et al. 2003 (`PMC1241758`) — PM2.5, SES & CLRD | PM2.5 RR `~1.06` (steeper in low-SES) | `0.647` (**sign flip!**) | +Smoking+Rural **`1.024`** (`-3.4%`); Low-Edu **`1.091`** ($p_{\text{int}}=0.049$) | **Urban-rural smoking & age Simpson's Paradox** (`+35.5 pp` rescue) |
-| **REP-06** | Folch et al. 2016 (`W2181816249`) — ACS Estimate Quality | Low-inc & rural higher CV; tract `>30%` | County Inc Q1/Q5 `1.715×`, Rural `1.497×` | County `>30%` = `0.10%` vs. DC Tracts **`18.4% >30%`** (`83.0% >12%`) | **County-vs-Tract CV Reliability Cliff** — validates engine `CV > 30%` gating & SAE |
-| **REP-07** | Remington et al. 2015 (`PMC4415342`) — County Health Rankings | Table 2 YPLL LH/H `2.10` (`r` high) | `2.442` (`r = 0.842`) | Pop-weighted **`1.860`**; Poor/Fair **`1.705`** (`-5.3%`), Obesity **`1.254`** | 11-yr fentanyl+COVID surge hit bottom-5 rural counties (`+43.7%` vs `+25.0%`) |
-| **REP-08** | Anderson et al. 2015 (`PMC4590732`) — Rural vs. Non-Rural CHR | Q4 SES `1.949`, Morb `1.626`, Mort `2.405` | SES **`1.912`** (`-1.9%`), Morb **`1.545`** (`-5.0%`), Mort `1.569` | All 5 domains replicate `Rural > Non-Rural` on `3,076` counties | Urban/suburban fentanyl+COVID raised non-rural Q4 mortality (`13.1% → 18.7%`) |
-| **REP-09** | Ganatra et al. 2022 (`PMC9537091`) — SVI Cancer & CVD | CVD `1.29`, Cancer `1.09` | Crude `1.844`, `1.659` | `2013–17` + `%65+` CVD **`1.310`** (`+1.6%`), Cancer **`1.188`** (`+9.0%`) | **Age-structure confounding** in crude county mortality (`-41.4 pp` & `-43.3 pp` error drop!) |
-| **REP-10** | Pierce et al. 2021 (`PMC7928489`) — Rural-Urban CVD Trends | 2018 Rural/Urban AAMR `1.280` | Crude `1.455` (`+13.7%`) | `%65+` adj **`1.260`** (`-1.56%`); +Pov+Smoking **`1.035`** | Age confounding (`-12.1 pp`) + `~87%` mediation by poverty & smoking |
-| **REP-11** | Elo et al. 2011 (`W2093592019`) — Black Native vs. Foreign PUMS | Physical disability OR `~0.40`, strongest in low-edu | Crude `0.248` (`n=69,631` MI+OH PUMS) | Age+Sex OR **`0.297`** (`DDRS=0.502`); HS-or-less **`0.319`** vs. BA+ **`0.453`** | Age composition + education effect-modification replicated with 80-rep SDR SEs |
-| **REP-12** | Reid et al. 2009 (`PMC2801183`, 955 cit) — Heat Vulnerability | 4 PCA factors `>75%` variance | 3 county PCs **`78.59%`** | Layer A `heat_vulnerability_index` vs. Reid PCA: **`r = 0.9631`**, **`ρ = 0.9589`** | **`86.8%` top-quartile overlap** across all `3,142` US counties |
-| **REP-13** | Mack et al. 2017 (`PMC5829955`, 285 cit) — Rural-Urban Overdose | 2015 Nonmetro/Metro `1.049` | `2018–22` `0.970` (**flip!**) | `2013–17` pre-fentanyl **`1.039`** (`-0.95%`!) | **Epidemic-Wave Vintage Crossover:** Wave 3/4 urban fentanyl (`83.1%` of opioids) |
-| **REP-14** | *BMC Public Health* 2022 (`PMC8817535`) — Opioid vs. CVD SDoH | +\$10k income → Opioid `RR = 0.861` (`-15%`) | Pooled $\rho = -0.011$, `RR = 0.926` | **State FE + Age + Rural `RR = 0.897`** (`-10.3%`, $p=9.9\times 10^{-13}$) | **Between-state regional fentanyl confounding** masks within-state income protection |
-| **REP-15** | Dwyer-Lindgren et al. 2017 (`PMC5540042`) — County Life Expectancy | SES + behavioral $R^2 \approx 0.74$ | SES-only `0.5810`, +Behav **`0.6465`** | **+State FE `0.7003`** (`n=3,068` counties; P1–P99 gap **`17.44` yrs**) | COVID/fentanyl shocks + missing county hypertension/exercise covariates vs. IHME 1980–2014 |
-| **REP-16** | Arias et al. 2018 (`USALEEP`, NCHS) — Tract Life Expectancy | Mean `78.7` yrs, SD `~4.0` yrs | **`78.30` yrs**, exact SD **`4.00` yrs** | `n=65,662` tracts; P1–P99 **`19.20` yrs** (**`1.103×`** county SD) | **MAUP / Ecologic Variance Compression:** county averages compress neighborhood inequality |
-| **REP-17** | Pickett & Wilkinson 2015 (`PMC4311440`) — Inequality & YPLL | Positive P80/P20 slope | Unweighted **`+833.4`** (`p<1e-12`) | Pop-weighted **`+208.6`** (`CI [-36, 453]`, `75%` drop!) | **Population-Weight Leverage (`eff_n=275`):** giant coastal metros dilute inequality slope |
-| **REP-18** | Braveman et al. 2010 (`PMC2866602`) — Excess Premature Deaths | SES PAF `~25–30%` | **`22.74%`** (`1.07M` deaths) | Erreygers **`-0.0651`**, Wagstaff **`-0.1112`** (`n=3,080`) | County-quartile benchmark vs. individual SES; caught & fixed `-0.0` in `excess_mortality.py` |
-| **REP-19** | Singh & Siahpush 2014 (`PMC3954979`) — Rural–Urban Life Exp. | `~2.4` yr gap (2009) | **`2.62` yrs** (`77.01` vs `74.39`) | Urban `RR=1.165` vs Rural `1.148` ($p_{\text{int}}=0.379$) | Post-2009 widening; poverty harms urban & rural counties at nearly identical rates |
-| **REP-20** | Pollack et al. 2010 (`PMC2947892`) — Housing Cost & Health | Positive after income | Raw `+0.072` ($R^2=0.0025$) | Adj **`+0.166`** / Pop-wt **`+0.312`**; State FE **`+0.074`** | **Coastal-Metro Confounding:** high-rent wealthy cities mask raw housing-health link |
-| **REP-21** | Case & Deaton 2015 (`PMC4679063`) — Deaths of Despair | Multi-outcome clustering | **`6/6` BY-FDR pairs** (`n=1,960`) | `5` full-syndemic counties (top 25% on all 4 outcomes) | Exact directional + BY-FDR replication via `census.syndemic_cooccurrence_screen` |
-| **REP-22** | Flanagan et al. 2011 — SVI & Cumulative EJ Burden | Top-quartile (`25%`) priority | **`25.01%`** (`786/3,143`; `23.9M` pop) | `765/3,059` EJ priority; fixed 2 Layer A bugs | Caught & fixed zero-SE `RuntimeWarning` (`ej_screen.py`) & exposure label (`public_health_audit.py`) |
-| **REP-23** | Ely & Driscoll 2023 (NCHS) — US Infant Mortality | `~5.6` / 1,000 live births | **`5.625`** (`+0.45%`, `n=1,172`) | EB shrinkage cuts county SD `2.12 → 1.46` | Poisson–Gamma & Beta–Binomial match NCHS national rate & stabilize rare-event spikes |
-| **REP-24** | Aten 2017 (BEA RPP) — Real Purchasing Power | `~10%` Gini drop after RPP | **`-10.95%`** (`0.1416 → 0.1261`) | `36` hidden COL squeeze counties (`13.6M` pop) | Sigma + beta convergence (`p<1e-25`) using bundled 2024 BEA RPP across `3,143` counties |
-| **REP-25** | Streeter et al. 2020 (HRSA) — Provider Shortages | `3,500:1` primary-care HPSA | **`870` counties** (`19.08M` pop) | `232` zero-PCP + `203` zero-MH counties | Quantifies `1,776` FTE primary-care deficit via `census.workforce_shortage_screen` |
-| **REP-26** | Sommers et al. 2017 (*NEJM*) — Uninsured Gaps | Persistent `>10%` pockets | Verified across `3,143` counties | Fixed 3 zero-SE `RuntimeWarning` bugs | Swept & fixed eager zero-SE division in `equity_diagnostics.py`, `insurance_gap.py`, `food_access_gap.py` |
+**Ledger Snapshot (`results/replication_calibration/replication_ledger.sqlite`):**
+- **178** calibrated US empirical studies (`REP-01` – `REP-178`)
+- **185** replication runs executed against real cached US official datasets (County Health Rankings 2025, USALEEP 2010–2015 `65,662` tracts, 2023 5-Year ACS PUMS MI + OH `1.08M+` persons, TIGER 2022 county boundaries, BEA 2008–2024 Regional Price Parities, CDC NCHS 1999–2022 mortality)
+- **190** controlled disparity & sensitivity experiments
+- **15** real Layer A code bugs & numerical hazards discovered under strict `python -W error::RuntimeWarning`, fixed in non-frozen `census/` modules, and permanently locked down by regression & adversarial fuzz tests
 
 ---
 
-## 2. Empirical Disparity Taxonomy & Engine Calibration Rules
-Across 26 controlled sensitivity experiments, **every** major published-vs-replicated disparity mapped cleanly onto one of 8 structural mechanisms — now searchable via `python -m layer_b_openscholar replication-search "<query>"`:
-1. **Age-Structure Confounding (`REP-01`, `REP-09`, `REP-10`, `REP-11`):** Crude county mortality inflates SVI and rural RRs by `+14%` to `+52%`; adding US 2000 direct standardization or a `% 65+` covariate removes `12–43 pp` of bias.
-2. **Simpson's Paradox via Urban-Rural Behavioral Confounding (`REP-05`):** Unadjusted county PM2.5 → CLRD flipped sign (`0.6473`); adjusting for smoking + rurality + age rescued the sign (`1.0238`) and revealed O'Neill's low-education effect modification (`1.0907`, $p=0.049$). **Engine Upgrade (`CAL-02`):** `census/respiratory_screen.py` now emits `sign_reversal_detected` and `calibration_warnings`.
-3. **Between-State Regional Confounding (`REP-14`):** National pooled opioid–income correlation appeared null ($\rho = -0.011$) until State Fixed Effects recovered a highly significant protective slope (`RR = 0.897`, $p = 9.9 \times 10^{-13}$).
-4. **Vintage & Epidemic-Wave Shifts (`REP-01`, `REP-02`, `REP-07`, `REP-08`, `REP-13`):** 2018–2022 includes COVID + Wave-3/4 urban fentanyl surges that flipped rural-vs-urban overdose (`1.039 → 0.970`) and widened socioeconomic diabetes & YPLL gaps.
-5. **ICD-10 Cause Scope (`REP-01`):** NCHS Diseases of the Heart (`166.86`) excludes Stroke (`38.70`) and Hypertension/Vascular (`~18.7`) included in AHA Total CVD `I00–I99` (`224.3`).
-6. **Ecologic Aggregation Attenuation (`REP-02`):** County-level income mixing compresses individual-level NHIS diabetes prevalence RRs (`2.004 → 1.439` Q1/Q5, `1.559` D1/D10).
-7. **Construct / Denominator Divergence (`REP-03`):** Clinic-level binary endorsement saturates (`52.5%` in low-SVI), compressing RRs vs. household ACS `B28002`; FCC infrastructure availability (`24M`) misses `~26.5M` metro affordability non-subscribers.
-8. **Scale / CV Reliability Cliff (`REP-06`):** County poverty `CV > 30%` is `0.10%` vs. `18.4%` at census-tract scale — empirically justifying our engine's `CV > 30%` reliability gating and Fay–Herriot SAE.
+## 1. Fifteen Real Layer A Bugs Caught & Fixed Through Empirical Stress-Testing
+
+| # | Module | Defect Discovered on Real US Data | Fix & Regression Test |
+|---|---|---|---|
+| 1–6 | Core Layer A pre-`v0.210.1` | Zero-SE guards, Connecticut planning-region FIPS, and initial stress-test edge cases | Patched prior to `v0.210.1` (`tests/test_stress_zero_se_and_ct_guards.py`) |
+| 7 | `census/disease_mapping.py` | Lowercase `geoid` fallback missing & multi-component geography handling | Case-insensitive `geoid` fallback + `allow_disconnected=True` support |
+| 8 | `census/msm.py` | `0` and `inf` in `first_treated` not consistently normalized as never-treated | Normalized `{0: np.nan, np.inf: np.nan}` |
+| 9 | `census/digital_divide.py` | Shared proxy column deduplication & additive weight normalization | Deduplicated proxy columns and normalized weights cleanly |
+| 10 | `census/demography.py` | `age_quality_pums` triggered `RuntimeWarning: invalid value encountered in divide` on valid adult-only (`AGEP >= 25`) subgroups with empty `0–24` age bins | Guarded positive 5-year age bins before `dc.un_accuracy` (`test_age_quality_pums_adult_subgroup_no_warning`) |
+| 11 | `census/food_access_gap.py` | Eager `np.where(elig_pct > 1e-6, snap_pct / elig_pct, np.nan)` emitted zero-division `RuntimeWarning` | Safe denominator `elig_safe` (`test_snap_participation_gap_handles_zero_se_and_zero_baseline`) |
+| 12 | **24 non-frozen `census/` modules** | Systemic unguarded eager `np.where(..., num / den, ...)` divisions across `aggregate`, `hotspot_persistence`, `poverty_severity`, `spatial_access`, and 20 equity screeners | Patched all 24 modules with safe denominators (`test_zero_denominator_eager_np_where_guards`) |
+| 13 | `census/spatial_spillover.py` | Duplicate undirected edges `(a,b)+(b,a)` silently biased `_row_standardized_lag`; empty edge graphs emitted `SingularMatrixWarning` with rank-deficient estimates | Deduplicated neighbor sets + explicit `ValueError` on empty edge graphs (`test_spatial_spillover_deduplicates_edges_and_rejects_empty_graph`) |
+| 14 | `census/syndemic_screen.py` | Constant outcome columns triggered `ConstantInputWarning` in `scipy.stats.spearmanr` and cascaded `NaN`s into `adjust_multiplicity` | Guarded constant columns (`rho=0.0, p=1.0`) (`test_syndemic_screen_handles_constant_outcome_without_warning`) |
+| 15 | `census/spatial_access.py` | `nearest_provider_km = np.min(dist, axis=1)` measured distance to `providers == 0` sites, reporting `0.0 km` for all 25 zero-PCP counties in Appalachia | Restricted `nearest_km` strictly to `supply > 0` sites (`np.inf` if none) (`test_two_step_floating_catchment_nearest_provider_ignores_zero_supply`) |
+
+---
+
+## 2. Six Recurring Empirical Disparity Mechanisms Quantified Across US Data
+
+1. **Covariate Measurement-Error Attenuation (`REP-105`, `REP-108`, `REP-131`):** County poverty slopes steepen `29%–37%` under `fit_spatial_eiv` (`-0.349 → -0.478 yr/pp`) and `simex`, while EIV spillover eliminates spurious behavioral slopes.
+2. **Ecological Fallacy Inflation (`REP-140`):** Across `524,618` MI + OH adults (`158` PUMAs), aggregate PUMA regressions inflate individual-level associations by **`1.81×`** (non-BA → uninsurance) and **`2.42×`** (low income → disability).
+3. **Spatial Correlation SE Deflation (`REP-122`, `REP-153`, `REP-158`):** Validated Müller–Watson SCPC widens 90% CIs **`1.93×–2.41×`** over HC3 OLS (`REP-158`), causing spatially smooth behavioral covariates (e.g., smoking in Poisson overdose models) to lose significance; regional SLX decomposition shows national poverty spillover (`-0.049 yr/pp`) is largely macro-regional clustering and state Medicaid boundaries (`REP-153`).
+4. **Compositional Confounding & State Clustering in County DiD (`REP-163`, Round 215):** Unadjusted USALEEP → CHR 2025 county DiD for ACA Medicaid expansion estimates `+0.692 yr` (`se_iid = 0.098`, baseline `SMD_pov = -0.601`). Sant'Anna–Zhao Doubly-Robust DiD (`census.did.doubly_robust_did`) balances `SMD_pov → -0.037`, shifts ATT by `-0.406 yr` to `+0.286 yr`, and widens state-clustered SE `2.29×` (`0.225`, `p = 0.209`).
+5. **Bracket-Midpoint Jensen Compression in Poverty Severity (`REP-162`, Round 215):** Two-bracket ACS C17002 FGT preserves `r > 0.996` PUMA ranking across `158` MI + OH PUMAs but understates exact continuous-`POVPIP` `P1` by `-5.6%` and `P2` by `-20.0%` due to zero-income (`POVPIP = 0`) mass; resolved via `census.pums_aggregate.fgt_pums_exact`.
+6. **Provider-Taxonomy & Price-Index Threshold Sensitivity (`REP-155`, `REP-160`, `REP-167`):** Applying HRSA's psychiatrist-only `30,000:1` benchmark to broad behavioral-health provider counts under-flags county deserts by `6.3×` (`202` vs `1,271` counties at `1,000:1`); deflating county income by Housing-Only RPP reverses the sign of the All-Items RPP Gini compression (`-0.0161 → +0.0086`) and triples the hidden cost-of-living squeeze population (`22.7M → 68.3M`).
+
+---
+
+## 3. Architectural Hardening Delivered in Rounds 213–216
+
+- **Round 213 (MCP Wiring & Schema Standardization):** Expanded `census/screen_catalog.py` to 65 screens and wired 11 new JSON-safe MCP tools (`workflows_screens.py` → `mcp_server.py`).
+- **Round 214 (Adversarial Fuzz Suite):** Added `tests/test_adversarial_layer_a_fuzz.py` covering 24 non-frozen modules across 7 adversarial failure classes under `-W error::RuntimeWarning`.
+- **Round 215 (Methodological Upgrades):** Added `census.did.doubly_robust_did` (Sant'Anna–Zhao DR DiD + CR1 clustering) and `census.pums_aggregate` (`aggregate_pums_to_areas` + `fgt_pums_exact`).
+- **Round 216 (Recipes & Synthesis):** Added 7 new MCP recipes in `docs/recipes/` (40 total registered in `census/recipes.py`) and updated this synthesis audit.

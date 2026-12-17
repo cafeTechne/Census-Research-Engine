@@ -41,8 +41,13 @@ def area_marginal_measures(frame: pd.DataFrame, formula: str, trials: str, expos
         raise ValueError(f"exposure {exposure!r} must be a numeric term of the formula")
     rows = y.index
     yv = y.to_numpy(float)
-    if np.nanmax(yv) > 1:
-        yv = yv/100
+    finite_y = yv[np.isfinite(yv)]
+    if finite_y.size > 0 and (float(np.nanmin(finite_y)) < 0.0 or float(np.nanmax(finite_y)) > 100.0 + 1e-6):
+        raise ValueError(
+            "area_marginal_measures outcome must be a proportion in [0, 1] or percentage in [0, 100], not raw counts"
+        )
+    if finite_y.size > 0 and float(np.nanmax(finite_y)) > 1.0:
+        yv = yv / 100.0
     w = frame.loc[rows, trials].to_numpy(float)
     col = list(X.columns).index(exposure)
     xv = X[exposure].to_numpy(float)

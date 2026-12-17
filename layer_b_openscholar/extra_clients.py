@@ -11,15 +11,19 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import random
 import re
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from .cache_utils import read_cache, read_text_cache, write_cache, write_text_cache
+
 CROSSREF_BASE = "https://api.crossref.org/works"
 PUBMED_BASE = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
 ARXIV_BASE = "https://export.arxiv.org/api/query"
+DOAJ_BASE = "https://doaj.org/api/search/articles"
 USER_AGENT = "ResearchIntelligence-LayerB/0.3"
 
 _TAG_RE = re.compile(r"<[^>]+>")
@@ -47,7 +51,7 @@ def _polite_get_json(
                 sleep_s = float(retry_after) if retry_after else 2.0 * (2 ** attempt)
             except ValueError:
                 sleep_s = 2.0 * (2 ** attempt)
-            time.sleep(min(max(sleep_s, 0.5), 30.0))
+            time.sleep(min(30.0, max(0.5, sleep_s) * random.uniform(0.9, 1.1)))
             continue
         resp.raise_for_status()
         return resp.json()
@@ -72,7 +76,7 @@ def _polite_get_text(
                 sleep_s = float(retry_after) if retry_after else 2.0 * (2 ** attempt)
             except ValueError:
                 sleep_s = 2.0 * (2 ** attempt)
-            time.sleep(min(max(sleep_s, 0.5), 30.0))
+            time.sleep(min(30.0, max(0.5, sleep_s) * random.uniform(0.9, 1.1)))
             continue
         resp.raise_for_status()
         return resp.text
@@ -88,6 +92,7 @@ class CrossrefClient:
         http_get: Optional[Callable[[str, Dict[str, Any], Dict[str, str]], Dict[str, Any]]] = None,
         mailto: Optional[str] = None,
         max_retries: int = 3,
+        cache_ttl_seconds: Optional[float] = 86400.0,
     ) -> None:
         self.cache_dir = Path(cache_dir) if cache_dir is not None else None
         self._http_get = http_get
@@ -97,6 +102,7 @@ class CrossrefClient:
             else (os.environ.get("CROSSREF_MAILTO") or os.environ.get("OPENALEX_MAILTO") or "").strip()
         )
         self.max_retries = max(int(max_retries), 1)
+        self.cache_ttl_seconds = cache_ttl_seconds
 
     def _headers(self) -> Dict[str, str]:
         ua = f"{USER_AGENT} (mailto:{self.mailto})" if self.mailto else USER_AGENT
@@ -152,17 +158,14 @@ class CrossrefClient:
         if self.mailto:
             params["mailto"] = self.mailto
         cpath = self._cache_path(params)
-        if cpath is not None and cpath.exists():
-            data = json.loads(cpath.read_text(encoding="utf-8"))
-        else:
+        data = read_cache(cpath, self.cache_ttl_seconds)
+        if data is None:
             headers = self._headers()
             if self._http_get is not None:
                 data = self._http_get(CROSSREF_BASE, params, headers)
             else:
                 data = _polite_get_json(CROSSREF_BASE, params, headers, max_retries=self.max_retries)
-            if cpath is not None:
-                cpath.parent.mkdir(parents=True, exist_ok=True)
-                cpath.write_text(json.dumps(data, indent=2, sort_keys=True), encoding="utf-8")
+            write_cache(cpath, data)
         items = (data.get("message") or {}).get("items") or []
         return [self.normalize_item(it) for it in items if it.get("title")]
 
@@ -176,11 +179,13 @@ class PubMedClient:
         http_get: Optional[Callable[[str, Dict[str, Any], Dict[str, str]], Dict[str, Any]]] = None,
         api_key: Optional[str] = None,
         max_retries: int = 3,
+        cache_ttl_seconds: Optional[float] = 86400.0,
     ) -> None:
         self.cache_dir = Path(cache_dir) if cache_dir is not None else None
         self._http_get = http_get
         self.api_key = api_key if api_key is not None else os.environ.get("NCBI_API_KEY", "").strip()
         self.max_retries = max(int(max_retries), 1)
+        self.cache_ttl_seconds = cache_ttl_seconds
 
     def _cache_path(self, kind: str, params: Dict[str, Any]) -> Optional[Path]:
         if self.cache_dir is None:
@@ -193,17 +198,16 @@ class PubMedClient:
 
     def _get(self, endpoint: str, params: Dict[str, Any]) -> Dict[str, Any]:
         cpath = self._cache_path(endpoint, params)
-        if cpath is not None and cpath.exists():
-            return json.loads(cpath.read_text(encoding="utf-8"))
+        data = read_cache(cpath, self.cache_ttl_seconds)
+        if data is not None:
+            return data
         url = f"{PUBMED_BASE}/{endpoint}"
         headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
         if self._http_get is not None:
             data = self._http_get(url, params, headers)
         else:
             data = _polite_get_json(url, params, headers, max_retries=self.max_retries)
-        if cpath is not None:
-            cpath.parent.mkdir(parents=True, exist_ok=True)
-            cpath.write_text(json.dumps(data, indent=2, sort_keys=True), encoding="utf-8")
+        write_cache(cpath, data)
         return data
 
     @staticmethod
@@ -275,10 +279,12 @@ class ArxivClient:
         cache_dir: Optional[str | Path] = None,
         http_get_text: Optional[Callable[[str, Dict[str, Any], Dict[str, str]], str]] = None,
         max_retries: int = 3,
+        cache_ttl_seconds: Optional[float] = 86400.0,
     ) -> None:
         self.cache_dir = Path(cache_dir) if cache_dir is not None else None
         self._http_get_text = http_get_text
         self.max_retries = max(int(max_retries), 1)
+        self.cache_ttl_seconds = cache_ttl_seconds
 
     def _cache_path(self, params: Dict[str, Any]) -> Optional[Path]:
         if self.cache_dir is None:
@@ -342,15 +348,90 @@ class ArxivClient:
             "sortOrder": "descending",
         }
         cpath = self._cache_path(params)
-        if cpath is not None and cpath.exists():
-            xml_text = cpath.read_text(encoding="utf-8")
-        else:
+        xml_text = read_text_cache(cpath, self.cache_ttl_seconds)
+        if xml_text is None:
             headers = {"User-Agent": USER_AGENT, "Accept": "application/atom+xml"}
             if self._http_get_text is not None:
                 xml_text = self._http_get_text(ARXIV_BASE, params, headers)
             else:
                 xml_text = _polite_get_text(ARXIV_BASE, params, headers, max_retries=self.max_retries)
-            if cpath is not None:
-                cpath.parent.mkdir(parents=True, exist_ok=True)
-                cpath.write_text(xml_text, encoding="utf-8")
+            write_text_cache(cpath, xml_text)
         return self.parse_atom(xml_text)
+
+
+class DOAJClient:
+    """Free Directory of Open Access Journals article search client."""
+
+    def __init__(
+        self,
+        cache_dir: Optional[str | Path] = None,
+        http_get: Optional[Callable[[str, Dict[str, Any], Dict[str, str]], Dict[str, Any]]] = None,
+        max_retries: int = 3,
+        cache_ttl_seconds: Optional[float] = 86400.0,
+    ) -> None:
+        self.cache_dir = Path(cache_dir) if cache_dir is not None else None
+        self._http_get = http_get
+        self.max_retries = max(int(max_retries), 1)
+        self.cache_ttl_seconds = cache_ttl_seconds
+
+    def _cache_path(self, params: Dict[str, Any]) -> Optional[Path]:
+        if self.cache_dir is None:
+            return None
+        key = hashlib.sha256(
+            json.dumps({"source": "doaj", "params": params}, sort_keys=True).encode("utf-8")
+        ).hexdigest()
+        return self.cache_dir / f"doaj_{key}.json"
+
+    @staticmethod
+    def normalize_article(raw: Dict[str, Any]) -> Dict[str, Any]:
+        bib = raw.get("bibjson") or {}
+        title = (bib.get("title") or "").strip()
+        identifiers = bib.get("identifier") or []
+        doi = next(
+            (str(item.get("id") or "").strip() for item in identifiers
+             if str(item.get("type") or "").lower() == "doi" and item.get("id")),
+            "",
+        )
+        journal = bib.get("journal") or {}
+        links = bib.get("link") or []
+        fulltext = next(
+            (str(item.get("url") or "") for item in links
+             if item.get("url") and str(item.get("type") or "").lower() in {"fulltext", "full text"}),
+            "",
+        )
+        year_raw = bib.get("year")
+        year = int(year_raw) if str(year_raw or "").isdigit() else None
+        paper_id = f"DOAJ:{doi}" if doi else f"DOAJ:{hashlib.sha1(title.encode('utf-8')).hexdigest()[:16]}"
+        return {
+            "paperId": paper_id,
+            "title": title,
+            "abstract": (bib.get("abstract") or "").strip(),
+            "year": year,
+            "authors": [str(a.get("name") or "").strip() for a in bib.get("author") or [] if a.get("name")],
+            "venue": str(journal.get("title") or "").strip(),
+            "citationCount": 0,
+            "doi": doi,
+            "arxiv": "",
+            "url": f"https://doi.org/{doi}" if doi else fulltext,
+            "openAccessPdf": fulltext,
+        }
+
+    def search_papers(self, query: str, limit: int = 20, page: int = 1) -> List[Dict[str, Any]]:
+        from urllib.parse import quote
+
+        params: Dict[str, Any] = {"page": max(int(page), 1), "pageSize": min(max(int(limit), 1), 100)}
+        url = f"{DOAJ_BASE}/{quote(query, safe='')}"
+        cpath = self._cache_path({"query": query, **params})
+        data = read_cache(cpath, self.cache_ttl_seconds)
+        if data is None:
+            headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
+            if self._http_get is not None:
+                data = self._http_get(url, params, headers)
+            else:
+                data = _polite_get_json(url, params, headers, max_retries=self.max_retries)
+            write_cache(cpath, data)
+        return [
+            self.normalize_article(row)
+            for row in data.get("results", [])
+            if (row.get("bibjson") or {}).get("title")
+        ]

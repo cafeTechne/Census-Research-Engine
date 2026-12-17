@@ -8,19 +8,24 @@ spatial statistics, causal inference, and ACS survey-methods domains.
 from __future__ import annotations
 
 import datetime as _dt
+import fcntl
 import json
+import os
+import random
 import signal
 import sys
+import tempfile
 import time
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence
 
 from .epmc_client import EuropePMCClient, merge_and_deduplicate
-from .extra_clients import ArxivClient, CrossrefClient, PubMedClient
+from .extra_clients import ArxivClient, CrossrefClient, DOAJClient, PubMedClient
 from .local_index import LocalLiteratureIndex, resolve_index_path
-from .s2_client import OpenAlexClient
+from .s2_client import OpenAlexClient, SemanticScholarClient
 
-# 24 curated domain topics aligned with every validated statistical/epidemiologic family in the engine.
+# Curated domain topics aligned with validated statistical/epidemiologic families in the engine.
 DOMAIN_TOPICS: List[Dict[str, str]] = [
     {"id": "D01", "domain": "spatial_cancer_mortality", "query": "county cancer mortality poverty spatial disparities United States"},
     {"id": "D02", "domain": "bym2_disease_mapping", "query": "BYM2 Besag York Mollie Bayesian spatial disease mapping mortality"},
@@ -81,25 +86,34 @@ def load_miner_status(
     idx = LocalLiteratureIndex(db_path)
     spath = resolve_state_path(db_path, state_path)
     state: Dict[str, Any] = {}
+    state_error = None
     if spath.exists():
         try:
             state = json.loads(spath.read_text(encoding="utf-8"))
-        except Exception:
+            if not isinstance(state, dict):
+                raise ValueError("miner checkpoint must contain a JSON object")
+        except (OSError, json.JSONDecodeError) as exc:
+            state_error = f"{type(exc).__name__}: {exc}"
+        except ValueError as exc:
+            state_error = str(exc)
+        if state_error is not None:
             state = {}
     return {
-        "ok": True,
+        "ok": state_error is None,
         "status": "exploratory_hypothesis_seed",
         "domain_count": len(DOMAIN_TOPICS),
         "state_path": str(spath),
         "index_stats": idx.stats(),
         "miner_state": state,
+        "state_error": state_error,
     }
 
 
 class CorpusMiner:
     """Polite, resumable, multi-source background harvester -> SQLite FTS5.
 
-    Pulls from OpenAlex, Europe PMC, Crossref, NCBI PubMed/PMC, and arXiv with
+    Pulls from OpenAlex, Europe PMC, Crossref, NCBI PubMed/PMC, arXiv,
+    Semantic Scholar, and DOAJ with
     per-source fault isolation (an HTTP 429/503 on one provider never blocks
     the others), automatic full-text XML harvesting, and vector sync.
     """
@@ -112,7 +126,7 @@ class CorpusMiner:
         cache_dir: str | Path = ".cache/layer_b_miner",
         topics: Optional[Sequence[Dict[str, str]]] = None,
         limit_per_query: int = 25,
-        max_pages_per_topic: int = 10,
+        max_pages_per_topic: int = 25,
         delay_seconds: float = 1.5,
         cycle_sleep_seconds: float = 1800.0,
         openalex_client: Optional[OpenAlexClient] = None,
@@ -120,11 +134,15 @@ class CorpusMiner:
         crossref_client: Optional[CrossrefClient] = None,
         pubmed_client: Optional[PubMedClient] = None,
         arxiv_client: Optional[ArxivClient] = None,
+        semantic_scholar_client: Optional[SemanticScholarClient] = None,
+        doaj_client: Optional[DOAJClient] = None,
         enable_extra_sources: Optional[bool] = None,
         sleep_fn: Callable[[float], None] = time.sleep,
         auto_sync_vectors: bool = True,
         auto_harvest_fulltext: Optional[bool] = None,
+        auto_expand_citations: Optional[bool] = None,
         fulltext_batch_limit: int = 25,
+        cache_ttl_seconds: Optional[float] = 86400.0,
     ) -> None:
         self.db_path = resolve_index_path(db_path)
         self.state_path = resolve_state_path(self.db_path, state_path)
@@ -136,37 +154,132 @@ class CorpusMiner:
         self.cycle_sleep_seconds = float(cycle_sleep_seconds)
         self.index = LocalLiteratureIndex(self.db_path)
         injected_primary = openalex_client is not None or epmc_client is not None
-        self.oa = openalex_client or OpenAlexClient(cache_dir=self.cache_dir)
-        self.epmc = epmc_client or EuropePMCClient(cache_dir=self.cache_dir)
+        self.oa = openalex_client or OpenAlexClient(cache_dir=self.cache_dir, cache_ttl_seconds=cache_ttl_seconds)
+        self.epmc = epmc_client or EuropePMCClient(cache_dir=self.cache_dir, cache_ttl_seconds=cache_ttl_seconds)
         use_extra = (not injected_primary) if enable_extra_sources is None else bool(enable_extra_sources)
-        self.crossref = crossref_client or (CrossrefClient(cache_dir=self.cache_dir) if use_extra else None)
-        self.pubmed = pubmed_client or (PubMedClient(cache_dir=self.cache_dir) if use_extra else None)
-        self.arxiv = arxiv_client or (ArxivClient(cache_dir=self.cache_dir) if use_extra else None)
+        self.crossref = crossref_client or (
+            CrossrefClient(cache_dir=self.cache_dir, cache_ttl_seconds=cache_ttl_seconds) if use_extra else None
+        )
+        self.pubmed = pubmed_client or (
+            PubMedClient(cache_dir=self.cache_dir, cache_ttl_seconds=cache_ttl_seconds) if use_extra else None
+        )
+        self.arxiv = arxiv_client or (
+            ArxivClient(cache_dir=self.cache_dir, cache_ttl_seconds=cache_ttl_seconds) if use_extra else None
+        )
+        self.semantic_scholar = semantic_scholar_client or (
+            SemanticScholarClient(cache_dir=self.cache_dir, cache_ttl_seconds=cache_ttl_seconds) if use_extra else None
+        )
+        self.doaj = doaj_client or (DOAJClient(cache_dir=self.cache_dir, cache_ttl_seconds=cache_ttl_seconds) if use_extra else None)
         self._sleep = sleep_fn
         self.auto_sync_vectors = bool(auto_sync_vectors)
         self.auto_harvest_fulltext = (not injected_primary) if auto_harvest_fulltext is None else bool(auto_harvest_fulltext)
+        self.auto_expand_citations = (not injected_primary) if auto_expand_citations is None else bool(auto_expand_citations)
         self.fulltext_batch_limit = int(fulltext_batch_limit)
         self._stop_requested = False
 
     def _load_state(self) -> Dict[str, Any]:
         if self.state_path.exists():
             try:
-                return json.loads(self.state_path.read_text(encoding="utf-8"))
-            except Exception:
-                pass
+                state = json.loads(self.state_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                raise RuntimeError(f"Cannot read miner checkpoint {self.state_path}: {exc}") from exc
+            if not isinstance(state, dict):
+                raise RuntimeError(f"Miner checkpoint must contain a JSON object: {self.state_path}")
+            state.setdefault("cycles_completed", 0)
+            state.setdefault("total_ingested_records", 0)
+            state.setdefault("topic_pages", {})
+            state.setdefault("source_pages", {})
+            state.setdefault("source_counts", {})
+            state.setdefault("source_status", {})
+            state.setdefault("errors_count", 0)
+            state.setdefault("consecutive_zero_new_cycles", 0)
+            state.setdefault("expanded_seeds", [])
+            state.setdefault("last_run_utc", None)
+            state.setdefault("last_topic_id", None)
+            return state
         return {
             "cycles_completed": 0,
             "total_ingested_records": 0,
             "topic_pages": {},
+            "source_pages": {},
             "source_counts": {},
+            "source_status": {},
             "errors_count": 0,
+            "consecutive_zero_new_cycles": 0,
+            "expanded_seeds": [],
             "last_run_utc": None,
             "last_topic_id": None,
         }
 
     def _save_state(self, state: Dict[str, Any]) -> None:
         self.state_path.parent.mkdir(parents=True, exist_ok=True)
-        self.state_path.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        fd, tmp_name = tempfile.mkstemp(prefix=f".{self.state_path.name}.", suffix=".tmp", dir=self.state_path.parent)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                json.dump(state, stream, indent=2, sort_keys=True)
+                stream.write("\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(tmp_name, self.state_path)
+        finally:
+            if os.path.exists(tmp_name):
+                os.unlink(tmp_name)
+
+    @contextmanager
+    def _daemon_lock(self) -> Iterator[None]:
+        lock_path = self.state_path.with_suffix(self.state_path.suffix + ".lock")
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        with lock_path.open("a", encoding="utf-8") as lock_file:
+            try:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise RuntimeError(f"Another corpus miner is using checkpoint {self.state_path}") from exc
+            try:
+                yield
+            finally:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
+    # --- per-source circuit breaker (rate-limit etiquette) -------------------------------------------------
+    BREAKER_THRESHOLD = 3          # consecutive throttle/server failures before a source is paused
+    BREAKER_BASE_SECONDS = 900.0   # 15 min, doubled per consecutive trip
+    BREAKER_MAX_SECONDS = 21600.0  # 6 h cap
+
+    @staticmethod
+    def _is_throttle_error(exc: Exception) -> bool:
+        """True for 429/5xx/timeouts/connection errors; False for caller errors such as HTTP 400."""
+        resp = getattr(exc, "response", None)
+        code = getattr(resp, "status_code", None)
+        if code is not None:
+            return code in (408, 429) or code >= 500
+        return True
+
+    @staticmethod
+    def _utcnow() -> _dt.datetime:
+        return _dt.datetime.now(_dt.timezone.utc)
+
+    def _breaker_open(self, state: Dict[str, Any], src: str) -> bool:
+        until = (state.get("source_backoff") or {}).get(src, {}).get("until_utc")
+        if not until:
+            return False
+        try:
+            return self._utcnow() < _dt.datetime.fromisoformat(until)
+        except ValueError:
+            return False
+
+    def _breaker_success(self, state: Dict[str, Any], src: str) -> None:
+        state.setdefault("source_backoff", {}).pop(src, None)
+
+    def _breaker_failure(self, state: Dict[str, Any], src: str, exc: Exception) -> None:
+        if not self._is_throttle_error(exc):
+            return
+        b = state.setdefault("source_backoff", {}).setdefault(src, {})
+        b["consecutive_failures"] = int(b.get("consecutive_failures", 0)) + 1
+        if b["consecutive_failures"] >= self.BREAKER_THRESHOLD:
+            trips = int(b.get("trips", 0))
+            delay = min(self.BREAKER_MAX_SECONDS, self.BREAKER_BASE_SECONDS * (2 ** trips))
+            b["trips"] = trips + 1
+            b["until_utc"] = (self._utcnow() + _dt.timedelta(seconds=delay)).isoformat(timespec="seconds")
+            b["last_delay_seconds"] = delay
 
     def mine_topic_step(
         self,
@@ -174,122 +287,270 @@ class CorpusMiner:
         state: Dict[str, Any],
         *,
         log_stream=None,
-    ) -> int:
+        cycle_source_counts: Optional[Dict[str, int]] = None,
+        cycle_source_errors: Optional[Dict[str, int]] = None,
+    ) -> Dict[str, int]:
         tid = topic["id"]
-        page = int(state["topic_pages"].get(tid, 1))
-        if page > self.max_pages_per_topic:
-            page = 1  # wrap around to refresh newest literature on subsequent cycles
+        page_map = state.setdefault("source_pages", {}).setdefault(tid, {})
+        legacy_page = int(state.get("topic_pages", {}).get(tid, 1))
+        source_calls: List[tuple[str, int, int, Callable[[], List[Dict[str, Any]]]]] = []
+        # Provider-native cursors (Europe PMC cursorMark). Stored beside, not inside, source_pages so
+        # older code reading integer page cursors keeps working; old integer state simply restarts at "*".
+        cursor_map = state.setdefault("source_cursors", {}).setdefault(tid, {})
+        provider_next: Dict[str, Optional[str]] = {}
 
-        source_calls: List[tuple[str, Callable[[], List[Dict[str, Any]]]]] = [
-            ("openalex", lambda: self.oa.search_papers(topic["query"], limit=self.limit_per_query, page=page)),
-            ("epmc", lambda: self.epmc.search_papers(topic["query"], limit=self.limit_per_query, page=page)),
-        ]
+        def add_source(name: str, client, page_limit: int) -> None:
+            if client is None:
+                return
+            if self._breaker_open(state, name):
+                return  # source is cooling down after repeated throttling; keep its cursor untouched
+            cap = max(1, min(self.max_pages_per_topic, page_limit))
+            page = int(page_map.get(name, legacy_page))
+            if page < 1 or page > cap:
+                page = 1
+            if name == "epmc" and hasattr(client, "search_papers_cursor"):
+                cur = cursor_map.get(name)
+                cur = cur if isinstance(cur, str) and cur else "*"
+                if page == 1:
+                    cur = "*"  # page wrapped/reset (or legacy integer cursor): restart provider cursor
+
+                def call_epmc(client=client, cur=cur):
+                    papers, nxt = client.search_papers_cursor(
+                        topic["query"], limit=self.limit_per_query, cursor=cur
+                    )
+                    provider_next[name] = nxt
+                    return papers
+
+                source_calls.append((name, page, cap, call_epmc))
+                return
+            source_calls.append(
+                (name, page, cap, lambda client=client, page=page: client.search_papers(
+                    topic["query"], limit=self.limit_per_query, page=page
+                ))
+            )
+
+        add_source("openalex", self.oa, self.max_pages_per_topic)
+        add_source("epmc", self.epmc, self.max_pages_per_topic)
         if self.crossref is not None:
-            source_calls.append(
-                ("crossref", lambda: self.crossref.search_papers(topic["query"], limit=min(self.limit_per_query, 20), page=page))
-            )
+            add_source("crossref", self.crossref, self.max_pages_per_topic)
         if self.pubmed is not None:
-            source_calls.append(
-                ("pubmed", lambda: self.pubmed.search_papers(topic["query"], limit=min(self.limit_per_query, 20), page=page))
-            )
-        if self.arxiv is not None and page <= 3:
-            source_calls.append(
-                ("arxiv", lambda: self.arxiv.search_papers(topic["query"], limit=min(self.limit_per_query, 15), page=page))
-            )
+            add_source("pubmed", self.pubmed, self.max_pages_per_topic)
+        if self.arxiv is not None:
+            add_source("arxiv", self.arxiv, min(self.max_pages_per_topic, 3))
+        if self.semantic_scholar is not None:
+            add_source("semantic_scholar", self.semantic_scholar, self.max_pages_per_topic)
+        if self.doaj is not None:
+            add_source("doaj", self.doaj, self.max_pages_per_topic)
 
         collected: List[List[Dict[str, Any]]] = []
         src_counts = state.setdefault("source_counts", {})
-        any_succeeded = False
-        last_exc: Optional[Exception] = None
-
-        for src_name, fn in source_calls:
+        source_status = state.setdefault("source_status", {}).setdefault(tid, {})
+        source_errors = 0
+        attempted = 0
+        successful_pages: Dict[str, tuple[int, int]] = {}
+        for i, (src_name, page, cap, fn) in enumerate(source_calls):
+            if self._stop_requested:
+                break
+            attempted += 1
+            status = source_status.setdefault(src_name, {})
+            page_map[src_name] = page
+            status["last_attempt_utc"] = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
+            status["last_page"] = page
             try:
                 papers = fn()
-                any_succeeded = True
+                papers = [paper for paper in papers if paper.get("title")]
+                status["last_success_utc"] = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
+                status["consecutive_failures"] = 0
+                status.pop("last_error", None)
+                successful_pages[src_name] = (page, cap)
+                self._breaker_success(state, src_name)
                 if papers:
                     collected.append(papers)
                     src_counts[src_name] = int(src_counts.get(src_name, 0)) + len(papers)
+                    if cycle_source_counts is not None:
+                        cycle_source_counts[src_name] = cycle_source_counts.get(src_name, 0) + len(papers)
             except Exception as exc:
-                last_exc = exc
+                source_errors += 1
+                self._breaker_failure(state, src_name, exc)
+                status["consecutive_failures"] = int(status.get("consecutive_failures", 0)) + 1
+                status["total_errors"] = int(status.get("total_errors", 0)) + 1
+                status["last_error"] = f"{type(exc).__name__}: {exc}"
                 state["errors_count"] = int(state.get("errors_count", 0)) + 1
-                state["last_error"] = f"{tid}/{src_name}: {type(exc).__name__}: {exc}"
+                state["last_error"] = f"{tid}/{src_name}: {status['last_error']}"
+                if cycle_source_errors is not None:
+                    cycle_source_errors[src_name] = cycle_source_errors.get(src_name, 0) + 1
                 if log_stream is not None:
                     print(f"[WARN] {state['last_error']}", file=log_stream, flush=True)
-
-        if not any_succeeded and last_exc is not None:
-            raise last_exc
+            self._save_state(state)
+            if self._stop_requested:
+                break
+            if i + 1 < len(source_calls) and self.delay_seconds > 0 and not self._stop_requested:
+                self._sleep(self.delay_seconds * random.uniform(0.9, 1.1))
 
         merged = merge_and_deduplicate(*collected) if collected else []
-        added = self.index.ingest_papers(merged, source=f"miner:{topic['domain']}:p{page}")
-
-        state["topic_pages"][tid] = page + 1
-        state["total_ingested_records"] = int(state.get("total_ingested_records", 0)) + added
+        source_errors_total = source_errors
+        if not collected:
+            if source_errors_total == len(source_calls) and source_calls:
+                raise RuntimeError(f"All {len(source_calls)} sources failed for topic {tid}")
+            ingest_stats = {"new": 0, "updated": 0, "unchanged": 0}
+        else:
+            ingest_stats = self.index.ingest_papers_detailed(
+                merged,
+                source=f"miner:{topic['domain']}",
+            )
+        for src_name, (page, cap) in successful_pages.items():
+            page_map[src_name] = 1 if page >= cap else page + 1
+            if src_name in provider_next:
+                nxt = provider_next[src_name]
+                if nxt is None:  # exhausted: wrap to the beginning
+                    page_map[src_name] = 1
+                    cursor_map.pop(src_name, None)
+                elif page_map[src_name] == 1:
+                    cursor_map.pop(src_name, None)
+                else:
+                    cursor_map[src_name] = nxt
+            if src_name == "openalex":
+                state.setdefault("topic_pages", {})[tid] = page_map[src_name]
+        state["total_ingested_records"] = int(state.get("total_ingested_records", 0)) + sum(ingest_stats.values())
         state["last_topic_id"] = tid
         state["last_run_utc"] = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
         self._save_state(state)
-        return added
+        return {
+            **ingest_stats,
+            "source_errors": source_errors_total,
+            "source_attempts": attempted,
+        }
 
     def run_once(self, *, log_stream=None) -> Dict[str, Any]:
-        """Run one full pass (1 page per topic) across all configured domain topics."""
+        with self._daemon_lock():
+            return self._run_once(log_stream=log_stream)
+
+    def _run_once(self, *, log_stream=None) -> Dict[str, Any]:
+        """Run one pass across configured topics using an independent cursor per source."""
         state = self._load_state()
-        cycle_added = 0
+        cycle_stats = {"new": 0, "updated": 0, "unchanged": 0}
+        cycle_source_counts: Dict[str, int] = {}
+        cycle_source_errors: Dict[str, int] = {}
         topic_errors = 0
+        topics_processed = 0
         for topic in self.topics:
             if self._stop_requested:
                 break
+            topics_processed += 1
             try:
-                added = self.mine_topic_step(topic, state, log_stream=log_stream)
-                cycle_added += added
+                rep = self.mine_topic_step(
+                    topic,
+                    state,
+                    log_stream=log_stream,
+                    cycle_source_counts=cycle_source_counts,
+                    cycle_source_errors=cycle_source_errors,
+                )
+                for key in cycle_stats:
+                    cycle_stats[key] += rep[key]
                 if log_stream is not None:
                     print(
-                        f"[{state['last_run_utc']}] {topic['id']} ({topic['domain']}) -> +{added} "
+                        f"[{state['last_run_utc']}] {topic['id']} ({topic['domain']}) "
+                        f"-> new={rep['new']} updated={rep['updated']} unchanged={rep['unchanged']} "
                         f"(index total: {self.index.stats()['paper_count']})",
                         file=log_stream,
                         flush=True,
                     )
             except Exception as exc:
                 topic_errors += 1
-                state["errors_count"] = int(state.get("errors_count", 0)) + 1
-                state["last_error"] = f"{topic['id']}: {type(exc).__name__}: {exc}"
-                self._save_state(state)
+                state["last_topic_error"] = f"{topic['id']}: {type(exc).__name__}: {exc}"
                 if log_stream is not None:
-                    print(f"[WARN] {state['last_error']}", file=log_stream, flush=True)
-                self._sleep(min(30.0, max(2.0, self.delay_seconds * 4.0)))
-            if not self._stop_requested and self.delay_seconds > 0:
-                self._sleep(self.delay_seconds)
+                    print(f"[WARN] {state['last_topic_error']}", file=log_stream, flush=True)
+                if not self._stop_requested:
+                    self._sleep(min(30.0, max(2.0, self.delay_seconds * 4.0)))
 
-        state["cycles_completed"] = int(state.get("cycles_completed", 0)) + 1
+        cycle_complete = topics_processed >= len(self.topics) and not self._stop_requested
+        if cycle_complete:
+            state["cycles_completed"] = int(state.get("cycles_completed", 0)) + 1
+            if cycle_stats["new"] > 0:
+                state["consecutive_zero_new_cycles"] = 0
+            else:
+                state["consecutive_zero_new_cycles"] = int(state.get("consecutive_zero_new_cycles", 0)) + 1
         state["last_run_utc"] = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
-        fulltext_harvested = 0
-        if self.auto_harvest_fulltext and not self._stop_requested:
+        citation_expand_added = 0
+        citation_expand_seed = None
+        if self.auto_expand_citations and cycle_complete and cycle_stats["new"] < 5:
             try:
-                from .fulltext_harvester import harvest_open_access_fulltext
+                from .citation_expander import expand_seed_citations, top_openalex_seeds
 
-                ft_rep = harvest_open_access_fulltext(
+                seen = set(state.get("expanded_seeds") or [])
+                candidates = [s for s in top_openalex_seeds(db_path=self.db_path, limit=50) if s["paperId"] not in seen]
+                if candidates:
+                    citation_expand_seed = candidates[0]["paperId"]
+                    ce_rep = expand_seed_citations(citation_expand_seed, db_path=self.db_path, limit=25)
+                    citation_expand_added = int(ce_rep.get("added", 0))
+                    cycle_stats["new"] += citation_expand_added
+                    if citation_expand_added > 0:
+                        state["consecutive_zero_new_cycles"] = 0
+                    expanded_list = list(state.get("expanded_seeds") or []) + [citation_expand_seed]
+                    state["expanded_seeds"] = expanded_list[-500:]
+            except Exception as exc:
+                state["last_citation_expand_error"] = f"{type(exc).__name__}: {exc}"
+        fulltext_harvested = 0
+        postprocess_errors: Dict[str, str] = {}
+        if self.auto_harvest_fulltext and cycle_complete:
+            try:
+                from .fulltext_harvester import harvest_epmc_fulltext
+
+                ft_rep = harvest_epmc_fulltext(
                     db_path=self.db_path,
                     limit=self.fulltext_batch_limit,
                     delay_seconds=min(self.delay_seconds, 1.5),
                 )
-                fulltext_harvested = int(ft_rep.get("passages_indexed", 0))
-                state["last_fulltext_passages"] = int((ft_rep.get("passage_stats") or {}).get("passage_count", 0))
+                fulltext_harvested = int(ft_rep.get("passages_added", ft_rep.get("passages_indexed", 0)))
+                pstats = ft_rep.get("stats") or ft_rep.get("passage_stats") or {}
+                state["last_fulltext_passages"] = int(pstats.get("passage_count", 0))
+                state.pop("last_fulltext_error", None)
             except Exception as exc:
                 state["last_fulltext_error"] = f"{type(exc).__name__}: {exc}"
+                postprocess_errors["fulltext"] = state["last_fulltext_error"]
         vectors_synced = 0
-        if self.auto_sync_vectors:
+        if self.auto_sync_vectors and cycle_complete:
             try:
                 from .vector_store import sync_from_literature_index
                 vrep = sync_from_literature_index(db_path=self.db_path)
                 vectors_synced = int(vrep.get("synced", 0))
                 state["last_vector_count"] = int(vrep["stats"]["vector_count"])
+                state.pop("last_vector_error", None)
             except Exception as exc:
                 state["last_vector_error"] = f"{type(exc).__name__}: {exc}"
+                postprocess_errors["vectors"] = state["last_vector_error"]
+        state["last_cycle"] = {
+            "completed": cycle_complete,
+            "topics_processed": topics_processed,
+            "topic_errors": topic_errors,
+            "source_errors": cycle_source_errors,
+            "source_records": cycle_source_counts,
+            "new": cycle_stats["new"],
+            "updated": cycle_stats["updated"],
+            "unchanged": cycle_stats["unchanged"],
+            "citation_expand_seed": citation_expand_seed,
+            "citation_expand_added": citation_expand_added,
+            "consecutive_zero_new_cycles": int(state.get("consecutive_zero_new_cycles", 0)),
+            "postprocess_errors": postprocess_errors,
+            "finished_utc": state["last_run_utc"],
+        }
         self._save_state(state)
         return {
-            "ok": True,
+            "ok": topic_errors == 0 and not cycle_source_errors and not postprocess_errors and cycle_complete,
             "status": "exploratory_hypothesis_seed",
-            "topics_processed": len(self.topics),
-            "cycle_added": cycle_added,
+            "topics_processed": topics_processed,
+            "cycle_complete": cycle_complete,
+            "cycle_added": cycle_stats["new"],
+            "new_records": cycle_stats["new"],
+            "updated_records": cycle_stats["updated"],
+            "unchanged_records": cycle_stats["unchanged"],
+            "citation_expand_seed": citation_expand_seed,
+            "citation_expand_added": citation_expand_added,
+            "consecutive_zero_new_cycles": int(state.get("consecutive_zero_new_cycles", 0)),
             "topic_errors": topic_errors,
+            "source_errors": cycle_source_errors,
+            "source_records": cycle_source_counts,
+            "postprocess_errors": postprocess_errors,
             "fulltext_passages_added": fulltext_harvested,
             "vectors_synced": vectors_synced,
             "source_counts": state.get("source_counts", {}),
@@ -306,29 +567,40 @@ class CorpusMiner:
             self._stop_requested = True
             print("[miner] Shutdown signal received; finishing current step cleanly.", file=out, flush=True)
 
+        installed_signals: Dict[int, Any] = {}
         try:
-            signal.signal(signal.SIGTERM, _handle_stop)
-            signal.signal(signal.SIGINT, _handle_stop)
+            for signum in (signal.SIGTERM, signal.SIGINT):
+                installed_signals[signum] = signal.signal(signum, _handle_stop)
         except ValueError:
-            pass  # non-main thread in tests
+            for signum, handler in installed_signals.items():
+                signal.signal(signum, handler)
+            installed_signals.clear()
 
         done = 0
-        while not self._stop_requested:
-            rep = self.run_once(log_stream=out)
-            done += 1
-            print(
-                f"[miner] Cycle {rep['cycles_completed']} complete: +{rep['cycle_added']} records, "
-                f"index={rep['stats']['paper_count']} papers, errors={rep['topic_errors']}",
-                file=out,
-                flush=True,
-            )
-            if max_cycles is not None and done >= max_cycles:
-                break
-            if not self._stop_requested and self.cycle_sleep_seconds > 0:
-                # Sleep in short increments so SIGTERM exits promptly
-                remaining = self.cycle_sleep_seconds
-                while remaining > 0 and not self._stop_requested:
-                    step = min(5.0, remaining)
-                    self._sleep(step)
-                    remaining -= step
+        try:
+            with self._daemon_lock():
+                while not self._stop_requested:
+                    rep = self._run_once(log_stream=out)
+                    done += 1
+                    print(
+                        f"[miner] Cycle {rep['cycles_completed']} "
+                        f"({'complete' if rep['cycle_complete'] else 'interrupted'}): "
+                        f"new={rep['new_records']} updated={rep['updated_records']} "
+                        f"index={rep['stats']['paper_count']} topic-errors={rep['topic_errors']} "
+                        f"source-errors={sum(rep['source_errors'].values())}",
+                        file=out,
+                        flush=True,
+                    )
+                    if max_cycles is not None and done >= max_cycles:
+                        break
+                    if not self._stop_requested and self.cycle_sleep_seconds > 0:
+                        # Sleep in short increments so SIGTERM exits promptly
+                        remaining = self.cycle_sleep_seconds
+                        while remaining > 0 and not self._stop_requested:
+                            step = min(5.0, remaining)
+                            self._sleep(step)
+                            remaining -= step
+        finally:
+            for signum, handler in installed_signals.items():
+                signal.signal(signum, handler)
         return 0

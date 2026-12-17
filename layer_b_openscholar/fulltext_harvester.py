@@ -301,3 +301,6 @@ def harvest_epmc_fulltext(
         "errors": errors[:10],
         "stats": pidx.stats(),
     }
+
+
+harvest_open_access_fulltext = harvest_epmc_fulltext

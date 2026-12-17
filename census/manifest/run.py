@@ -710,14 +710,14 @@ def _run_analyses(state: RunState) -> None:
 class _Checkpoint:
     """Per-analysis checkpoints for ``run_manifest(checkpoint=True)`` (Round 70, backlog N48).
 
-    Each completed analysis is pickled to ``<output_dir>/.checkpoint/<id>.pkl``, keyed by the manifest hash, the
-    analysis spec and a hash of the exact data it saw (analysis frame and replicates). A rerun reuses a checkpoint
+    Each completed analysis is pickled to ``<output_dir>/.checkpoint/<id>.pkl`` (HMAC-SHA256 authenticated with a
+    per-user key; verified before unpickling), keyed by the manifest hash, the analysis spec, a hash of the exact
+    data it saw (analysis frame and replicates), the coordinates and the package version. A rerun reuses a checkpoint
     only when all three match; anything else is ignored with a note. Checkpoints are local files the engine wrote
     itself: never resume from a folder you did not create. The folder is removed after a successful bundle.
     """
 
     def __init__(self, state: "RunState") -> None:
-        import hashlib
         self.state = state
         self.folder = state.out / ".checkpoint"
         self.folder.mkdir(parents=True, exist_ok=True)
@@ -729,25 +729,84 @@ class _Checkpoint:
         self.data_hash = h.hexdigest()
         state.checkpoint_log = {"folder": str(self.folder), "reused": [], "ignored": [], "saved": []}
 
+    def _coords_hash(self) -> str:
+        h = hashlib.sha256()
+        coords = getattr(self.state, "coords", None)
+        if coords is None:
+            return "none"
+        try:
+            df = coords if isinstance(coords, pd.DataFrame) else pd.DataFrame(coords)
+            h.update(",".join(map(str, df.columns)).encode())
+            h.update(",".join(map(str, df.index)).encode())
+            h.update(pd.util.hash_pandas_object(df, index=False).values.tobytes())
+        except Exception:  # noqa: BLE001 - unhashable coords still must change the key deterministically
+            h.update(repr(coords).encode())
+        return h.hexdigest()
+
+    @staticmethod
+    def _version() -> str:
+        try:
+            from census import __version__
+            return str(__version__)
+        except Exception:  # noqa: BLE001
+            return "unknown"
+
     def _key(self, a: Dict[str, Any]) -> str:
-        import hashlib
         spec = json.dumps(a, sort_keys=True, default=str)
-        return hashlib.sha256(f"{self.state.h}|{self.data_hash}|{spec}".encode()).hexdigest()
+        return hashlib.sha256(
+            f"{self.state.h}|{self.data_hash}|{self._coords_hash()}|{self._version()}|{spec}".encode()
+        ).hexdigest()
+
+    @staticmethod
+    def _secret() -> bytes:
+        """Per-user HMAC key, created 0600 on first use. ``CENSUS_CHECKPOINT_KEY_FILE`` overrides the path."""
+        import os
+        override = os.environ.get("CENSUS_CHECKPOINT_KEY_FILE")
+        if override:
+            path = Path(override)
+        else:
+            base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
+            path = Path(base) / "census" / "checkpoint.key"
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                with os.fdopen(fd, "wb") as fh:
+                    fh.write(os.urandom(32))
+            except FileExistsError:
+                pass
+        return path.read_bytes()
+
+    def _mac(self, payload: bytes) -> bytes:
+        import hmac
+        return hmac.new(self._secret(), payload, hashlib.sha256).digest()
 
     def load(self, a: Dict[str, Any]):
+        import hmac
         import pickle
+        import warnings
         path = self.folder / f"{a['id']}.pkl"
         if not path.exists():
             return None
         try:
-            with open(path, "rb") as fh:
-                saved = pickle.load(fh)
+            blob = path.read_bytes()
+            mac, payload = blob[:32], blob[32:]
+            ok = len(blob) > 32 and hmac.compare_digest(mac, self._mac(payload))
+        except Exception as exc:  # noqa: BLE001
+            self.state.checkpoint_log["ignored"].append({"analysis": a["id"], "reason": f"unreadable: {type(exc).__name__}"})
+            return None
+        if not ok:
+            self.state.checkpoint_log["ignored"].append({"analysis": a["id"], "reason": "checkpoint failed authentication (missing/mismatched MAC, e.g. legacy or tampered file)"})
+            warnings.warn(f"checkpoint for {a['id']} failed authentication; ignoring and recomputing", stacklevel=2)
+            return None
+        try:
+            saved = pickle.loads(payload)  # only after the MAC verified
         except Exception as exc:  # noqa: BLE001 - an unreadable checkpoint is ignored, never fatal
             self.state.checkpoint_log["ignored"].append({"analysis": a["id"], "reason": f"unreadable: {type(exc).__name__}"})
             return None
         if saved.get("key") != self._key(a):
             self.state.checkpoint_log["ignored"].append({"analysis": a["id"],
-                                                         "reason": "manifest, analysis or data changed"})
+                                                         "reason": "manifest, analysis, data, coordinates or version changed"})
             return None
         self.state.checkpoint_log["reused"].append(a["id"])
         return saved["result"], saved["deviations"]
@@ -755,9 +814,9 @@ class _Checkpoint:
     def save(self, a: Dict[str, Any], result: Any, deviations: List[Dict[str, Any]]) -> None:
         import pickle
         try:
+            payload = pickle.dumps({"key": self._key(a), "result": result, "deviations": deviations})
             tmp = self.folder / f"{a['id']}.pkl.tmp"
-            with open(tmp, "wb") as fh:
-                pickle.dump({"key": self._key(a), "result": result, "deviations": deviations}, fh)
+            tmp.write_bytes(self._mac(payload) + payload)
             tmp.replace(self.folder / f"{a['id']}.pkl")
             self.state.checkpoint_log["saved"].append(a["id"])
         except Exception as exc:  # noqa: BLE001 - a checkpoint must never cost the run

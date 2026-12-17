@@ -99,9 +99,25 @@ def combine_estimates(estimates: Sequence[float], ses: Sequence[float], *, metho
                                          audit="docs/audits/repairs104_validation.md",
                                          note="validated null size for k >= 10 (Round 104 random-effects Egger / "
                                               "Thompson-Sharp); asymmetry still has causes other than publication bias")
-    return dict(pooled=out, heterogeneity=het, k=k, validated=validated, **extra,
-                studies=[dict(label=(labels[i] if labels else str(i)), estimate=float(theta[i]), se=float(se[i])) for i in range(k)],
-                notes=notes, audit=AUDIT)
+    return _to_py(dict(pooled=out, heterogeneity=het, k=int(k), validated=bool(validated), **extra,
+                       studies=[dict(label=(labels[i] if labels else str(i)), estimate=float(theta[i]), se=float(se[i])) for i in range(k)],
+                       notes=notes, audit=AUDIT))
+
+
+def _to_py(obj: Any) -> Any:
+    if isinstance(obj, np.floating):
+        return float(obj)
+    if isinstance(obj, np.integer):
+        return int(obj)
+    if isinstance(obj, np.bool_):
+        return bool(obj)
+    if isinstance(obj, dict):
+        return {k: _to_py(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_to_py(v) for v in obj]
+    if isinstance(obj, tuple):
+        return tuple(_to_py(v) for v in obj)
+    return obj
 
 
 def equivalence(est1: float, se1: float, est2: float, se2: float, margin: float, alpha: float = 0.05) -> Dict[str, Any]:
@@ -110,16 +126,16 @@ def equivalence(est1: float, se1: float, est2: float, se2: float, margin: float,
         raise ValueError("margin must be positive and set before seeing the estimates")
     out = ev.tost(est1, se1, est2, se2, margin, alpha)
     out.update(validated=True, audit=AUDIT)
-    return out
+    return _to_py(out)
 
 
 def power(se: float, effect: Optional[float] = None, target_power: float = 0.80, alpha: float = 0.10) -> Dict[str, Any]:
     """Power of a two-sided z test for ``effect`` given its SE, or the minimum detectable effect."""
     if not se > 0:
         raise ValueError("se must be positive")
-    out: Dict[str, Any] = dict(se=se, alpha=alpha, validated=True, audit=AUDIT)
+    out: Dict[str, Any] = dict(se=float(se), alpha=float(alpha), validated=True, audit=AUDIT)
     if effect is not None:
-        out["power"] = ev.power_z(effect, se, alpha)
-    out["minimum_detectable_effect"] = ev.mde_z(se, target_power, alpha)
-    out["target_power"] = target_power
-    return out
+        out["power"] = float(ev.power_z(effect, se, alpha))
+    out["minimum_detectable_effect"] = float(ev.mde_z(se, target_power, alpha))
+    out["target_power"] = float(target_power)
+    return _to_py(out)

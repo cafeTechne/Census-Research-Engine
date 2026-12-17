@@ -107,3 +107,39 @@ def validate_analysis_frame(
         "errors": errors,
         "warnings": warnings,
     }
+
+
+def clean_chr_frame(
+    frame: pd.DataFrame,
+    *,
+    fips_col: str = "5-digit FIPS Code",
+    county_code_col: str = "County FIPS Code",
+    out_geoid_col: str = "GEOID",
+    drop_state_totals: bool = True,
+    drop_legacy_ct: bool = True,
+) -> pd.DataFrame:
+    """Clean an official County Health Rankings (CHR) county CSV frame.
+
+    Adds zero-padded 5-digit ``out_geoid_col``, optionally removes US/state aggregate rows
+    (``County FIPS Code == 0``), and drops legacy Connecticut counties (``09001-09015``)
+    whenever 2022+ Connecticut Planning Regions (``09110-09190``) are also present (fixing
+    the mixed-CT double-counting discovered in official CHR 2025).
+    """
+    out = frame.copy()
+    if fips_col in out.columns:
+        geoid = out[fips_col].astype(str).str.replace(r"\.0$", "", regex=True).str.strip().str.zfill(5)
+    elif out_geoid_col in out.columns:
+        geoid = out[out_geoid_col].astype(str).str.replace(r"\.0$", "", regex=True).str.strip().str.zfill(5)
+    else:
+        raise ValueError(f"missing FIPS column {fips_col!r} (and fallback {out_geoid_col!r})")
+    out[out_geoid_col] = geoid
+
+    mask = pd.Series(True, index=out.index)
+    if drop_state_totals:
+        if county_code_col in out.columns:
+            mask &= pd.to_numeric(out[county_code_col], errors="coerce").fillna(-1).astype(int) != 0
+        else:
+            mask &= out[out_geoid_col].str[2:] != "000"
+    if drop_legacy_ct and bool(out.loc[mask, out_geoid_col].isin(CT_PLANNING_FIPS).any()):
+        mask &= ~out[out_geoid_col].isin(CT_LEGACY_FIPS)
+    return out.loc[mask].reset_index(drop=True)

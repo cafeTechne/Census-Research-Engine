@@ -92,7 +92,7 @@ def homeownership_equity_gap(
         gap_se = np.full(len(df), np.nan, dtype=float)
         se_method = "none"
 
-    cv = np.where((np.abs(gap_pp) > 0) & np.isfinite(gap_se), gap_se / np.abs(gap_pp), np.nan)
+    cv = np.where((np.abs(gap_pp) > 0) & np.isfinite(gap_se), gap_se / np.where(np.abs(gap_pp) > 0, np.abs(gap_pp), 1.0), np.nan)
     cv_unreliable = np.where(np.isfinite(cv), cv > float(cv_threshold), False)
     wide_gap = (gap_pp >= 15.0) & (val_to_inc >= 4.0)
 

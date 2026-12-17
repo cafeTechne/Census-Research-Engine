@@ -30,28 +30,33 @@ def telehealth_readiness_screen(
     cols = [no_broadband_col, no_computer_col, pct_65_plus_col]
     if poverty_col:
         cols.append(poverty_col)
-    df = frame[[geoid_col, *cols]].copy()
-    for c in cols:
+    unique_cols = list(dict.fromkeys(cols))
+    select_cols = list(dict.fromkeys([geoid_col, *unique_cols]))
+    df = frame[select_cols].copy()
+    for c in unique_cols:
         df[c] = pd.to_numeric(df[c], errors="coerce")
-    valid = df[cols].notna().all(axis=1).to_numpy()
+    valid = df[unique_cols].notna().all(axis=1).to_numpy()
     if not valid.any():
         raise ValueError("no complete rows for telehealth readiness screen")
 
     geoids = df.loc[valid, geoid_col].astype(str).to_numpy()
     arrs: Dict[str, np.ndarray] = {}
     scales: Dict[str, float] = {}
-    for c in cols:
+    for c in unique_cols:
         v = df.loc[valid, c].to_numpy(float)
         sf = 100.0 if float(np.nanmax(v)) <= 1.05 else 1.0
         arrs[c] = np.clip(v * sf, 0.0, 100.0)
         scales[c] = sf
 
     if poverty_col:
-        w = {no_broadband_col: 0.40, no_computer_col: 0.25, pct_65_plus_col: 0.20, poverty_col: 0.15}
+        weight_pairs = [(no_broadband_col, 0.40), (no_computer_col, 0.25), (pct_65_plus_col, 0.20), (poverty_col, 0.15)]
     else:
-        w = {no_broadband_col: 0.45, no_computer_col: 0.30, pct_65_plus_col: 0.25}
+        weight_pairs = [(no_broadband_col, 0.45), (no_computer_col, 0.30), (pct_65_plus_col, 0.25)]
+    w: Dict[str, float] = {}
+    for col, wt in weight_pairs:
+        w[col] = round(w.get(col, 0.0) + wt, 10)
 
-    barrier = sum(w[c] * arrs[c] for c in cols)
+    barrier = sum(w[c] * arrs[c] for c in unique_cols)
     readiness = 100.0 - barrier
 
     out = pd.DataFrame({
@@ -65,9 +70,9 @@ def telehealth_readiness_screen(
 
     se_basis = "point_only"
     n_high_cv = 0
-    if replicates is not None and all(c in replicates for c in cols):
+    if replicates is not None and all(c in replicates for c in unique_cols):
         rep_b = np.zeros((len(geoids), 80), dtype=float)
-        for c in cols:
+        for c in unique_cols:
             r_arr = np.asarray(replicates[c], dtype=float)[valid]
             if r_arr.shape[1] != 80:
                 raise ValueError(f"replicates[{c!r}] must have 80 columns for ACS SDR")

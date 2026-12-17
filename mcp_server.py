@@ -61,7 +61,7 @@ from census.metadata import preflight_archives, table_universe
 from census.panel import IDENTIFIER_COLUMNS, describe_columns
 from census.review import draft_override, record_override
 from census.stats import acs_overlap_years
-from census import mcp_profiles, recipes, workflows, workflows_geo, workflows_inference, workflows_microdata, workflows_verification
+from census import mcp_profiles, recipes, workflows, workflows_geo, workflows_inference, workflows_microdata, workflows_screens, workflows_verification
 
 from census.env import load_environment
 
@@ -1016,6 +1016,19 @@ for _fn in (
     workflows_microdata.adjust_for_place,
     workflows_microdata.place_adjust_frame,
     workflows_microdata.make_web_map,
+    workflows_screens.list_equity_screens,
+    workflows_screens.run_equity_screen,
+    workflows_screens.spatial_spillover,
+    workflows_screens.spatial_accessibility,
+    workflows_screens.syndemic_screen,
+    workflows_screens.ej_cumulative_burden,
+    workflows_screens.poverty_severity_fgt,
+    workflows_screens.real_income_gap,
+    workflows_screens.stabilize_rates,
+    workflows_screens.hotspot_persistence,
+    workflows_screens.doubly_robust_did_workflow,
+    workflows_screens.aggregate_pums_areas,
+    workflows_screens.fgt_pums_exact_workflow,
 ):
     _tool(_fn)
 
@@ -1081,6 +1094,19 @@ difference_in_differences = workflows_microdata.difference_in_differences
 adjust_for_place = workflows_microdata.adjust_for_place
 place_adjust_frame = workflows_microdata.place_adjust_frame
 make_web_map = workflows_microdata.make_web_map
+list_equity_screens = workflows_screens.list_equity_screens
+run_equity_screen = workflows_screens.run_equity_screen
+spatial_spillover = workflows_screens.spatial_spillover
+spatial_accessibility = workflows_screens.spatial_accessibility
+syndemic_screen = workflows_screens.syndemic_screen
+ej_cumulative_burden = workflows_screens.ej_cumulative_burden
+poverty_severity_fgt = workflows_screens.poverty_severity_fgt
+real_income_gap = workflows_screens.real_income_gap
+stabilize_rates = workflows_screens.stabilize_rates
+hotspot_persistence = workflows_screens.hotspot_persistence
+doubly_robust_did_workflow = workflows_screens.doubly_robust_did_workflow
+aggregate_pums_areas = workflows_screens.aggregate_pums_areas
+fgt_pums_exact_workflow = workflows_screens.fgt_pums_exact_workflow
 get_recipe = recipes.get_recipe
 verify_proposition = workflows_verification.verify_proposition
 

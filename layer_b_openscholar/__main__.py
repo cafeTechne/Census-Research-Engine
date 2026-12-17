@@ -122,14 +122,15 @@ def main(argv: list[str] | None = None) -> int:
     p_pipe.add_argument("--top-k", type=int, default=10)
     p_pipe.add_argument("--backend", choices=("auto", "bm25", "openscholar"), default="bm25")
 
-    p_mine = sub.add_parser("mine-corpus", help="Mine 24 domain topics from OpenAlex + Europe PMC into the SSD FTS5 index.")
+    p_mine = sub.add_parser("mine-corpus", help="Mine 36 domains from seven literature sources into the SSD FTS5 index.")
     p_mine.add_argument("--daemon", action="store_true", help="Run indefinitely in a polite background loop.")
     p_mine.add_argument("--max-cycles", type=int, default=None, help="Optional cap on daemon cycles (None = indefinite).")
     p_mine.add_argument("--limit-per-query", type=int, default=25)
-    p_mine.add_argument("--max-pages", type=int, default=10)
-    p_mine.add_argument("--delay", type=float, default=1.5, help="Polite delay in seconds between topic requests.")
-    p_mine.add_argument("--cycle-sleep", type=float, default=1800.0, help="Seconds to sleep between full 24-topic cycles.")
-    p_mine.add_argument("--topics-file", default=None, help="Optional JSON file overriding the 24 default domain topics.")
+    p_mine.add_argument("--max-pages", type=int, default=25, help="Maximum pages per source and topic before refresh.")
+    p_mine.add_argument("--delay", type=float, default=1.5, help="Polite delay in seconds between provider requests.")
+    p_mine.add_argument("--cycle-sleep", type=float, default=1800.0, help="Seconds to sleep between full corpus cycles.")
+    p_mine.add_argument("--cache-ttl-hours", type=float, default=24.0, help="Refresh cached API responses after this many hours; 0 disables cache reads.")
+    p_mine.add_argument("--topics-file", default=None, help="Optional JSON file overriding the 36 default domain topics.")
     p_mine.add_argument("--db", default=None, help="SQLite FTS5 index path (default: Samsung 850 EVO SSD).")
     p_mine.add_argument("--state-file", default=None, help="Miner checkpoint JSON path (default: beside index.sqlite).")
     p_mine.add_argument("--cache-dir", default=".cache/layer_b_miner")
@@ -364,6 +365,7 @@ def main(argv: list[str] | None = None) -> int:
             max_pages_per_topic=args.max_pages,
             delay_seconds=args.delay,
             cycle_sleep_seconds=args.cycle_sleep,
+            cache_ttl_seconds=max(0.0, args.cache_ttl_hours) * 3600.0,
         )
         if args.daemon:
             return miner.run_forever(max_cycles=args.max_cycles)
