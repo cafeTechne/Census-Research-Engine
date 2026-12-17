@@ -56,3 +56,6 @@ external_data/
 
 # Local agent guide (contains private tool workflows; owner request 2026-12-15)
 CLAUDE.md
+
+# Antigravity IDE debug probe dumps (local only)
+ag-stop-probe.json
